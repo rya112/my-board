@@ -1,0 +1,17 @@
+{
+  "name": "@my-board/finance",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Subprojeto finance (ex-Jatobá Finance).",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@my-board/core": "*"
+  }
+}

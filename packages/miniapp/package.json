@@ -1,0 +1,21 @@
+{
+  "name": "@my-board/miniapp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mini App do Telegram: Hoje, progresso e as abas dos subprojetos.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@my-board/core": "*",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "vite": "^8.4.2"
+  }
+}

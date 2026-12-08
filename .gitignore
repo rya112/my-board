@@ -1,0 +1,31 @@
+# Dependências e build
+node_modules/
+dist/
+coverage/
+
+# Segredos (nunca no git)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Dados locais e backups
+data/
+backups/
+*.dump
+*.sql.gz
+*.log
+
+# Config local (o exemplo fica versionado)
+config/rotina.yaml
+
+# Claude Code
+.claude/settings.local.json
+
+# Sistema e editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
