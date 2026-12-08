@@ -62,8 +62,7 @@ jobs:
         with:
           persist-credentials: false
       - name: .env de CI
-        run: printf 'POSTGRES_PASSWORD=%s
-' "$(openssl rand -hex 24)" > .env
+        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
       - name: docker compose up --wait
         run: docker compose up -d --build --wait --wait-timeout 240
       - name: smoke test
