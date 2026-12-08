@@ -1,0 +1,29 @@
+# Exemplo de rotina. Copie para config/rotina.yaml (ignorado pelo git) e ajuste.
+# O formato ainda vai mudar: validação e geração dos blocos na agenda chegam com #12.
+fuso: America/Sao_Paulo
+
+blocos:
+  - nome: Pós
+    dias: [seg, ter, qua, qui, sex]
+    inicio: "20:00"
+    duracao: 1h
+  - nome: Estudo de IA + banco de ideias
+    dias: [seg, ter, qua, qui, sex]
+    inicio: "21:00"
+    duracao: 1h
+  - nome: Produção da peça da semana
+    dias: [sab]
+    inicio: "09:00"
+    duracao: 4h
+  - nome: Métricas e tema da próxima peça
+    dias: [dom]
+    inicio: "18:00"
+    duracao: 15m
+
+avisos:
+  resumo_manha: "07:00"
+  checkin_noite: "21:30"
+
+gamificacao:
+  ativa: true
+  xp_por_esforco: { P: 5, M: 10, G: 20 }
