@@ -98,6 +98,12 @@ export function App() {
       )}
       {hoje.semPrazo > 0 && <p class="dica">Sem prazo: {hoje.semPrazo}</p>}
       <TelaInicial app={app} />
+      {app && (
+        // Ajuda a diagnosticar: em qual Telegram e versão da API o Mini App abriu.
+        <p class="rodape">
+          {app.platform} · WebApp {app.version}
+        </p>
+      )}
     </main>
   );
 }

@@ -7,6 +7,8 @@ export interface WebApp {
   readonly initData: string;
   readonly colorScheme: 'light' | 'dark';
   readonly platform: string;
+  /** Versão da API de Mini Apps que o Telegram do aparelho suporta, como "8.0". */
+  readonly version: string;
   ready(): void;
   expand(): void;
   isVersionAtLeast(versao: string): boolean;
