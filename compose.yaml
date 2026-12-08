@@ -1,0 +1,107 @@
+# My Board: uso pessoal, nada aberto na rede local nem na internet (#3).
+#
+#   cp .env.example .env              # preencha POSTGRES_PASSWORD
+#   docker compose up -d --build      # banco, migrações e app
+#   docker compose ps                 # STATUS "healthy" quando cada serviço passa na sonda
+#   http://127.0.0.1:8090             # no próprio servidor
+#   docker compose --profile tailscale up -d   # https://my-board.<sua-tailnet>.ts.net nos seus aparelhos
+#
+# Rede: o Postgres não publica porta nenhuma (ferramentas usam `docker compose exec postgres ...`);
+# o app publica só em 127.0.0.1. De fora, o único caminho é a tailnet, com o Funnel desligado.
+name: my-board
+
+x-logs: &logs
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-app: &app
+  image: my-board:local
+  build: .
+  # Só as variáveis de que o app precisa: o .env inteiro (com a chave do Tailscale) não entra no contêiner.
+  environment: &app-env
+    DATABASE_URL: postgres://myboard:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@postgres:5432/myboard
+    FINANCE_ENABLED: ${FINANCE_ENABLED:-false}
+    TRIP_ENABLED: ${TRIP_ENABLED:-false}
+    TZ: America/Sao_Paulo
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  <<: *logs
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: myboard
+      POSTGRES_DB: myboard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      TZ: America/Sao_Paulo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U myboard -d myboard"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    stop_grace_period: 60s
+    security_opt:
+      - no-new-privileges:true
+    <<: *logs
+
+  # Aplica as migrações e termina; o app só sobe depois.
+  migrate:
+    <<: *app
+    command: ["node", "packages/server/src/db/migrar.ts"]
+    restart: "no"
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      HOST: 0.0.0.0
+      PORT: "8080"
+    ports:
+      - "127.0.0.1:${MYBOARD_PORT:-8090}:8080"
+    stop_grace_period: 30s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Acesso pela tailnet sem instalar nada no sistema: docker compose --profile tailscale up -d
+  tailscale:
+    image: tailscale/tailscale:stable
+    profiles: [tailscale]
+    restart: unless-stopped
+    hostname: my-board
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: my-board
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "true"
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale/serve.json:/config/serve.json:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    <<: *logs
+
+volumes:
+  pgdata:
+  tailscale-state:

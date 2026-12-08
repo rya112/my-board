@@ -26,10 +26,19 @@ Requer Node 26 (veja `.nvmrc`). O servidor roda o TypeScript direto no Node, sem
 npm ci
 npm run lint        # Biome
 npm run typecheck   # tsc em todos os pacotes
-npm test            # Vitest
+npm test            # Vitest (TEST_DATABASE_URL liga os testes com Postgres)
 npm run build       # build do Mini App
 npm start           # sobe o servidor
 ```
+
+## Rodar no servidor
+
+```bash
+cp .env.example .env          # preencha POSTGRES_PASSWORD
+docker compose up -d --build
+```
+
+Detalhes, backup e restauração em [docs/operacao.md](docs/operacao.md).
 
 ## Licença
 
