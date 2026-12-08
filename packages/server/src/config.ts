@@ -1,4 +1,5 @@
 import { FUSO_PADRAO } from '@my-board/core';
+import { CAMINHO_ROTINA_PADRAO } from './avisos/rotina.ts';
 import { MODELO_PADRAO } from './captura/interpretador.ts';
 import { LIMITE_DIARIO_PADRAO } from './captura/servico.ts';
 
@@ -23,6 +24,18 @@ export interface Config {
   readonly telegram: ConfigTelegram | null;
   /** `null`: captura sem IA (sem ANTHROPIC_API_KEY). */
   readonly ia: ConfigIa | null;
+  /** Caminho do rotina.yaml (horários dos avisos e férias). */
+  readonly rotina: string;
+  /** Endereço do Mini App, para o botão do resumo da manhã (#9/#10). Sem ele, sem botão. */
+  readonly miniAppUrl: string | null;
+}
+
+function lerMiniAppUrl(env: Readonly<Record<string, string | undefined>>): string | null {
+  const bruto = env.MYBOARD_MINIAPP_URL?.trim();
+  if (!bruto) return null;
+  // O Telegram só abre Mini Apps por HTTPS.
+  if (!URL.canParse(bruto) || new URL(bruto).protocol !== 'https:') throw new Error(`MYBOARD_MINIAPP_URL precisa ser https://: ${bruto}`);
+  return bruto;
 }
 
 function lerIa(env: Readonly<Record<string, string | undefined>>): ConfigIa | null {
@@ -67,5 +80,14 @@ export function lerConfig(env: Readonly<Record<string, string | undefined>>): Co
   }
 
   // Fora do contêiner, só a própria máquina acessa. O compose define HOST=0.0.0.0.
-  return { databaseUrl, host: env.HOST ?? '127.0.0.1', porta, fuso, telegram: lerTelegram(env), ia: lerIa(env) };
+  return {
+    databaseUrl,
+    host: env.HOST ?? '127.0.0.1',
+    porta,
+    fuso,
+    telegram: lerTelegram(env),
+    ia: lerIa(env),
+    rotina: env.MYBOARD_ROTINA?.trim() || CAMINHO_ROTINA_PADRAO,
+    miniAppUrl: lerMiniAppUrl(env),
+  };
 }

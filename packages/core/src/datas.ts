@@ -28,3 +28,15 @@ export function diaCurto(dia: string): string {
   const semana = DIAS_SEMANA[new Date(Date.UTC(ano ?? 0, (mes ?? 1) - 1, d ?? 1)).getUTCDay()];
   return `${semana} ${String(d).padStart(2, '0')}/${String(mes).padStart(2, '0')}`;
 }
+
+/** A hora de `agora` no fuso informado, como "HH:MM" (24 h). */
+export function horaNoFuso(agora: Date, fuso: string = FUSO_PADRAO): string {
+  // h23: meia-noite sai "00", não "24".
+  return new Intl.DateTimeFormat('en-GB', { timeZone: fuso, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(agora);
+}
+
+/** Minutos desde a meia-noite de um "HH:MM". */
+export function minutosDoDia(hora: string): number {
+  const [h, m] = hora.split(':').map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+}

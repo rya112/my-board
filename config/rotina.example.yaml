@@ -1,7 +1,19 @@
 # Exemplo de rotina. Copie para config/rotina.yaml (ignorado pelo git) e ajuste.
-# O formato ainda vai mudar: validação e geração dos blocos na agenda chegam com #12.
-fuso: America/Sao_Paulo
+# Sem o arquivo, valem os padrões: resumo às 07:00, check-in às 21:30, sem férias.
+# O fuso vem de MYBOARD_FUSO (padrão America/Sao_Paulo).
+# Mudou o arquivo? docker compose restart app. Se algo estiver errado, o app não sobe e o log diz o quê.
 
+# Avisos do bot (#8). Horário "HH:MM" (24 h) ou false para desligar.
+avisos:
+  resumo_manha: "07:00"
+  checkin_noite: "21:30"
+
+# Nesses períodos (inclusive o primeiro e o último dia) o bot não manda avisos.
+ferias:
+  # - de: 2026-12-24
+  #   ate: 2027-01-03
+
+# Blocos da rotina. O formato ainda vai mudar: validação e geração dos blocos na agenda chegam com #12.
 blocos:
   - nome: Pós
     dias: [seg, ter, qua, qui, sex]
@@ -20,10 +32,7 @@ blocos:
     inicio: "18:00"
     duracao: 15m
 
-avisos:
-  resumo_manha: "07:00"
-  checkin_noite: "21:30"
-
+# Gamificação (#14).
 gamificacao:
   ativa: true
   xp_por_esforco: { P: 5, M: 10, G: 20 }

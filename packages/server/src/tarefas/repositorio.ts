@@ -24,6 +24,8 @@ export interface RepositorioTarefas {
   concluir(id: string): Promise<TarefaResumo | null>;
   /** Muda o prazo de uma tarefa aberta. `null` se ela não existe ou já não está aberta. */
   adiar(id: string, novoPrazo: string): Promise<TarefaResumo | null>;
+  /** Tira uma tarefa aberta das listas (estado `removida`; a linha continua no banco). */
+  remover(id: string): Promise<TarefaResumo | null>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -73,6 +75,16 @@ export function criarRepositorioTarefas({ db }: Pick<Banco, 'db'>): RepositorioT
       const [tarefa] = await db
         .update(tarefas)
         .set({ prazo: novoPrazo })
+        .where(and(eq(tarefas.id, id), eq(tarefas.estado, 'aberta')))
+        .returning(resumo);
+      return tarefa ?? null;
+    },
+
+    async remover(id) {
+      if (!idValido(id)) return null;
+      const [tarefa] = await db
+        .update(tarefas)
+        .set({ estado: 'removida' })
         .where(and(eq(tarefas.id, id), eq(tarefas.estado, 'aberta')))
         .returning(resumo);
       return tarefa ?? null;

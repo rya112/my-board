@@ -16,7 +16,17 @@ describe('lerConfig', () => {
       fuso: 'America/Sao_Paulo',
       telegram: null,
       ia: null,
+      rotina: expect.stringMatching(/config[\\/]rotina\.yaml$/),
+      miniAppUrl: null,
     });
+  });
+
+  it('rotina e Mini App configuráveis; Mini App só por https', () => {
+    const c = lerConfig({ ...BASE, MYBOARD_ROTINA: '/etc/rotina.yaml', MYBOARD_MINIAPP_URL: 'https://my-board.exemplo.ts.net/app' });
+    expect(c.rotina).toBe('/etc/rotina.yaml');
+    expect(c.miniAppUrl).toBe('https://my-board.exemplo.ts.net/app');
+    expect(() => lerConfig({ ...BASE, MYBOARD_MINIAPP_URL: 'http://192.168.0.10:8090' })).toThrow(/https/);
+    expect(() => lerConfig({ ...BASE, MYBOARD_MINIAPP_URL: 'não é url' })).toThrow(/https/);
   });
 
   it('IA com chave: modelo e limite padrão, ou os configurados', () => {

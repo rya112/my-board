@@ -6,7 +6,7 @@
  * Mudou algo aqui? Rode `npm run db:gerar -w @my-board/server` e versione a migração.
  */
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, date, index, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, date, index, integer, jsonb, pgSchema, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const core = pgSchema('core');
 
@@ -119,3 +119,18 @@ export const ideias = core.table('ideias', {
   origem: text('origem').notNull().default('manual'),
   criadaEm: instante('criada_em').notNull().defaultNow(),
 });
+
+/**
+ * Avisos agendados já enviados (#8): um por tipo, dia e chat. A chave primária é a trava:
+ * reiniciar o app, ou dois processos ao mesmo tempo, não repete o resumo da manhã.
+ */
+export const avisosEnviados = core.table(
+  'avisos_enviados',
+  {
+    tipo: text('tipo').notNull(),
+    dia: date('dia', { mode: 'string' }).notNull(),
+    chatId: bigint('chat_id', { mode: 'number' }).notNull(),
+    enviadoEm: instante('enviado_em').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tipo, t.dia, t.chatId] }), check('avisos_tipo_valido', sql`${t.tipo} in ('manha', 'noite')`)],
+);

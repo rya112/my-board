@@ -1,5 +1,5 @@
 import { diaNoFuso, somarDias } from '@my-board/core';
-import { Bot, type Context, InlineKeyboard } from 'grammy';
+import { Bot, type Context } from 'grammy';
 import type { BotFullInfo } from 'grammy/types';
 import type { RepositorioCapturas } from '../captura/repositorio.ts';
 import { AVISOS, MAX_TEXTO_CAPTURA, type ServicoCaptura } from '../captura/servico.ts';
@@ -10,6 +10,7 @@ import {
   lerDadosBotao,
   lerDadosCaptura,
   type Modo,
+  marcacao,
   type Tela,
   telaDoDia,
   telaIdeias,
@@ -31,9 +32,8 @@ export interface OpcoesBot {
   readonly botInfo?: BotFullInfo;
 }
 
-function teclado(tela: Tela): InlineKeyboard | undefined {
-  if (tela.teclado.length === 0) return undefined;
-  return InlineKeyboard.from(tela.teclado.map((linha) => linha.map((b) => InlineKeyboard.text(b.texto, b.dados))));
+function teclado(tela: Tela) {
+  return tela.teclado.length === 0 ? undefined : marcacao(tela);
 }
 
 export function criarBot(opcoes: OpcoesBot): Bot {
@@ -125,15 +125,20 @@ export function criarBot(opcoes: OpcoesBot): Bot {
       return;
     }
 
-    const tarefa =
-      botao.acao === 'f' ? await opcoes.tarefas.concluir(botao.id) : await opcoes.tarefas.adiar(botao.id, somarDias(hoje(), 1));
-    const aviso = !tarefa ? 'Essa tarefa já não está aberta.' : botao.acao === 'f' ? `✅ ${tarefa.titulo}` : `⏭ ${tarefa.titulo}: amanhã`;
-    await ctx.answerCallbackQuery({ text: aviso });
+    const { tarefas } = opcoes;
+    const [tarefa, feito] =
+      botao.acao === 'f'
+        ? [await tarefas.concluir(botao.id), '✅']
+        : botao.acao === 'a'
+          ? [await tarefas.adiar(botao.id, somarDias(hoje(), 1)), '⏭']
+          : [await tarefas.remover(botao.id), '🗑'];
+    const sufixo = botao.acao === 'a' ? ': amanhã' : botao.acao === 'r' ? ': removida' : '';
+    await ctx.answerCallbackQuery({ text: tarefa ? `${feito} ${tarefa.titulo}${sufixo}` : 'Essa tarefa já não está aberta.' });
 
     // Atualiza a própria mensagem para a lista refletir a mudança.
     const dia = hoje();
     const tela = telaDoDia(await opcoes.tarefas.doDia(dia), dia, botao.modo);
-    await ctx.editMessageText(tela.texto, { parse_mode: 'HTML', reply_markup: teclado(tela) ?? new InlineKeyboard() });
+    await ctx.editMessageText(tela.texto, { parse_mode: 'HTML', reply_markup: marcacao(tela) });
   });
 
   bot.on('message:text', async (ctx) => {

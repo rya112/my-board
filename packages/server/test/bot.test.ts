@@ -26,7 +26,7 @@ const BOT_INFO = {
 } as BotFullInfo;
 
 function repositorioEmMemoria() {
-  type Linha = { -readonly [K in keyof TarefaResumo]: TarefaResumo[K] } & { estado: 'aberta' | 'concluida' };
+  type Linha = { -readonly [K in keyof TarefaResumo]: TarefaResumo[K] } & { estado: 'aberta' | 'concluida' | 'removida' };
   const tarefas = new Map<string, Linha>();
   let n = 0;
   const repo: RepositorioTarefas = {
@@ -58,6 +58,12 @@ function repositorioEmMemoria() {
       const t = tarefas.get(id);
       if (t?.estado !== 'aberta') return null;
       t.prazo = novoPrazo;
+      return t;
+    },
+    async remover(id) {
+      const t = tarefas.get(id);
+      if (t?.estado !== 'aberta') return null;
+      t.estado = 'removida';
       return t;
     },
   };
@@ -241,6 +247,16 @@ describe('bot', () => {
     await bot.handleUpdate(clique(MEU_CHAT, `a|a|${t.id}`));
     expect(memoria.tarefas.get(t.id)?.prazo).toBe('2026-12-09');
     expect(chamadas[0]?.dados.text).toBe('⏭ Ligar no banco: amanhã');
+  });
+
+  it('botão 🗑 do check-in remove e atualiza a lista da noite', async () => {
+    const t = await memoria.repo.criar({ titulo: 'Ler artigo', prazo: '2026-12-08', origem: 'teste' });
+    await bot.handleUpdate(clique(MEU_CHAT, `r|n|${t.id}`));
+    expect(memoria.tarefas.get(t.id)?.estado).toBe('removida');
+    expect(chamadas[0]?.dados.text).toBe('🗑 Ler artigo: removida');
+    expect(chamadas[1]?.dados.text).toContain('Check-in da noite');
+    expect(chamadas[1]?.dados.text).toContain('Tudo resolvido por hoje');
+    expect(chamadas[1]?.dados.reply_markup).toEqual({ inline_keyboard: [] });
   });
 
   it('clicar duas vezes avisa que a tarefa já não está aberta', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diaCurto, diaNoFuso, somarDias } from '../src/datas.ts';
+import { diaCurto, diaNoFuso, horaNoFuso, minutosDoDia, somarDias } from '../src/datas.ts';
 
 describe('diaNoFuso', () => {
   it('usa o dia de São Paulo, não o de UTC', () => {
@@ -29,5 +29,20 @@ describe('diaCurto', () => {
   it('formata com o dia da semana', () => {
     expect(diaCurto('2026-12-08')).toBe('ter 08/12');
     expect(diaCurto('2027-01-01')).toBe('sex 01/01');
+  });
+});
+
+describe('horaNoFuso e minutosDoDia', () => {
+  it('converte para a hora local', () => {
+    // 10:00 UTC = 07:00 em São Paulo (UTC-3, sem horário de verão).
+    expect(horaNoFuso(new Date('2026-12-08T10:00:00Z'))).toBe('07:00');
+    expect(horaNoFuso(new Date('2026-12-09T03:05:00Z'))).toBe('00:05');
+    expect(horaNoFuso(new Date('2026-12-08T10:00:00Z'), 'Europe/Lisbon')).toBe('10:00');
+  });
+
+  it('minutos desde a meia-noite', () => {
+    expect(minutosDoDia('00:00')).toBe(0);
+    expect(minutosDoDia('07:30')).toBe(450);
+    expect(minutosDoDia('23:59')).toBe(1439);
   });
 });
