@@ -1,0 +1,3 @@
+# Testes não vão para produção; os padrões deles não são pontos de ataque.
+paths-ignore:
+  - '**/test/**'
