@@ -4,9 +4,9 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "lib": ["es2024", "dom", "dom.iterable"],
-    "types": [],
+    "types": ["vite/client"],
     "jsx": "react-jsx",
     "jsxImportSource": "preact"
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "test", "vite.config.ts"]
 }

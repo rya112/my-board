@@ -61,7 +61,14 @@ const vigia = bot
   ? criarVigia(bot.api, { aoFalhar: (e) => console.log(`Telegram sem resposta: ${e instanceof Error ? e.name : e}`) })
   : null;
 
-const app = criarApp({ bancoPronto: banco.pronto, ...(vigia ? { botPronto: vigia.saudavel } : {}) });
+const app = criarApp({
+  bancoPronto: banco.pronto,
+  ...(vigia ? { botPronto: vigia.saudavel } : {}),
+  // O Mini App autentica pelo token do bot: sem bot, sem Mini App.
+  ...(config.telegram
+    ? { miniApp: { token: config.telegram.token, autorizados: config.telegram.chatsAutorizados, tarefas, fuso: config.fuso } }
+    : {}),
+});
 const servidor = serve({ fetch: app.fetch, hostname: config.host, port: config.porta }, () => {
   console.log(
     `My Board em http://${config.host}:${config.porta} · subprojetos ativos: ${ativos.length > 0 ? ativos.join(', ') : 'nenhum'}`,
@@ -71,6 +78,10 @@ const servidor = serve({ fetch: app.fetch, hostname: config.host, port: config.p
 if (bot && vigia) {
   try {
     await bot.api.setMyCommands([...COMANDOS]);
+    // Botão de menu do bot: abre o Mini App (ou volta à lista de comandos, sem endereço).
+    await bot.api.setChatMenuButton({
+      menu_button: config.miniAppUrl ? { type: 'web_app', text: 'Hoje', web_app: { url: config.miniAppUrl } } : { type: 'commands' },
+    });
   } catch (erro) {
     console.error(`Não foi possível falar com o Telegram: ${erro instanceof Error ? erro.message : erro}. Confira TELEGRAM_BOT_TOKEN.`);
     process.exit(1);

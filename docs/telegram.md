@@ -12,7 +12,7 @@ O bot mostra as tarefas do dia, deixa concluir, adiar e criar tarefas pelo celul
 | *texto livre* | Vira uma proposta para confirmar (veja abaixo) |
 | `/ajuda` | Lista os comandos |
 
-A lista de comandos aparece no menu do Telegram sozinha: o app a registra ao subir.
+A lista de comandos aparece no menu do Telegram sozinha: o app a registra ao subir. Com `MYBOARD_MINIAPP_URL` definido, o botão de menu vira **Hoje** e abre o Mini App ([miniapp.md](miniapp.md)).
 
 ## Ligar
 
