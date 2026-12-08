@@ -18,6 +18,7 @@
     "@my-board/finance": "*",
     "@my-board/trip": "*",
     "drizzle-orm": "^0.45.4",
+    "grammy": "^1.48.0",
     "hono": "^5.0.0",
     "postgres": "^3.4.10"
   },

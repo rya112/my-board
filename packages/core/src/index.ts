@@ -16,3 +16,5 @@ export interface Subprojeto {
 export function subprojetoAtivo(subprojeto: Subprojeto, env: Readonly<Record<string, string | undefined>>): boolean {
   return env[subprojeto.variavelAtivacao] === 'true';
 }
+
+export { diaCurto, diaNoFuso, FUSO_PADRAO, somarDias } from './datas.ts';

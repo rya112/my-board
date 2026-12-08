@@ -1,17 +1,40 @@
 import { describe, expect, it } from 'vitest';
 import { lerConfig } from '../src/config.ts';
 
+const BASE = { DATABASE_URL: 'postgres://x' };
+
 describe('lerConfig', () => {
   it('exige DATABASE_URL', () => {
     expect(() => lerConfig({})).toThrow(/DATABASE_URL/);
   });
 
-  it('usa 127.0.0.1:8080 por padrão', () => {
-    expect(lerConfig({ DATABASE_URL: 'postgres://x' })).toEqual({ databaseUrl: 'postgres://x', host: '127.0.0.1', porta: 8080 });
+  it('padrões: 127.0.0.1:8080, São Paulo, bot desligado', () => {
+    expect(lerConfig(BASE)).toEqual({
+      databaseUrl: 'postgres://x',
+      host: '127.0.0.1',
+      porta: 8080,
+      fuso: 'America/Sao_Paulo',
+      telegram: null,
+    });
   });
 
-  it('recusa porta inválida', () => {
-    expect(() => lerConfig({ DATABASE_URL: 'postgres://x', PORT: 'abc' })).toThrow(/PORT/);
-    expect(() => lerConfig({ DATABASE_URL: 'postgres://x', PORT: '70000' })).toThrow(/PORT/);
+  it('recusa porta e fuso inválidos', () => {
+    expect(() => lerConfig({ ...BASE, PORT: 'abc' })).toThrow(/PORT/);
+    expect(() => lerConfig({ ...BASE, PORT: '70000' })).toThrow(/PORT/);
+    expect(() => lerConfig({ ...BASE, MYBOARD_FUSO: 'Marte/Olympus' })).toThrow(/MYBOARD_FUSO/);
+  });
+
+  it('bot com token e chats autorizados', () => {
+    const config = lerConfig({ ...BASE, TELEGRAM_BOT_TOKEN: '123:abc', TELEGRAM_ALLOWED_CHAT_IDS: '111, 222' });
+    expect(config.telegram?.token).toBe('123:abc');
+    expect([...(config.telegram?.chatsAutorizados ?? [])]).toEqual([111, 222]);
+  });
+
+  it('não sobe bot com token e sem lista de chats', () => {
+    expect(() => lerConfig({ ...BASE, TELEGRAM_BOT_TOKEN: '123:abc' })).toThrow(/TELEGRAM_ALLOWED_CHAT_IDS/);
+    expect(() => lerConfig({ ...BASE, TELEGRAM_BOT_TOKEN: '123:abc', TELEGRAM_ALLOWED_CHAT_IDS: ' , ' })).toThrow(
+      /TELEGRAM_ALLOWED_CHAT_IDS/,
+    );
+    expect(() => lerConfig({ ...BASE, TELEGRAM_BOT_TOKEN: '123:abc', TELEGRAM_ALLOWED_CHAT_IDS: '111,abc' })).toThrow(/abc/);
   });
 });
