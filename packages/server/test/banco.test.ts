@@ -1,42 +1,22 @@
-import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type Banco, criarBanco } from '../src/db/cliente.ts';
+import type { Banco } from '../src/db/cliente.ts';
 import { migrar } from '../src/db/migrar.ts';
 import { conclusoes, tarefas, xpLancamentos } from '../src/db/schema.ts';
+import { type BancoDeTeste, criarBancoDeTeste, SEM_BANCO } from './apoio/banco-teste.ts';
 
-/**
- * Testes de integração com Postgres de verdade. Cada execução cria um banco
- * descartável a partir de TEST_DATABASE_URL e o apaga no fim.
- * Sem a variável, os testes são pulados; no CI, MYBOARD_REQUIRE_DB=1 obriga a rodar.
- */
-const urlAdmin = process.env.TEST_DATABASE_URL;
-if (!urlAdmin && process.env.MYBOARD_REQUIRE_DB === '1') {
-  throw new Error('MYBOARD_REQUIRE_DB=1, mas TEST_DATABASE_URL não está definida.');
-}
-
-describe.skipIf(!urlAdmin)('banco (Postgres)', () => {
-  const nomeBanco = `myboard_teste_${randomUUID().replaceAll('-', '')}`;
-  let admin: postgres.Sql;
-  let url: string;
+describe.skipIf(SEM_BANCO)('banco (Postgres)', () => {
+  let teste: BancoDeTeste;
   let banco: Banco;
+  let url: string;
 
   beforeAll(async () => {
-    admin = postgres(urlAdmin ?? '', { max: 1, onnotice: () => {} });
-    await admin.unsafe(`create database ${nomeBanco}`);
-    const u = new URL(urlAdmin ?? '');
-    u.pathname = `/${nomeBanco}`;
-    url = u.toString();
-    await migrar(url);
-    banco = criarBanco(url, { maxConexoes: 2 });
+    teste = await criarBancoDeTeste();
+    banco = teste.banco;
+    url = teste.url;
   });
 
-  afterAll(async () => {
-    await banco?.fechar();
-    await admin?.unsafe(`drop database if exists ${nomeBanco} with (force)`);
-    await admin?.end({ timeout: 5 });
-  });
+  afterAll(() => teste?.encerrar());
 
   it('as migrações são idempotentes', async () => {
     await expect(migrar(url)).resolves.toBeUndefined();

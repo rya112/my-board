@@ -6,6 +6,8 @@
 #   http://127.0.0.1:8090             # no próprio servidor
 #   docker compose --profile tailscale up -d   # https://my-board.<sua-tailnet>.ts.net nos seus aparelhos
 #
+# Bot do Telegram por long polling: não abre porta nem precisa de webhook.
+#
 # Rede: o Postgres não publica porta nenhuma (ferramentas usam `docker compose exec postgres ...`);
 # o app publica só em 127.0.0.1. De fora, o único caminho é a tailnet, com o Funnel desligado.
 name: my-board
@@ -75,6 +77,9 @@ services:
       <<: *app-env
       HOST: 0.0.0.0
       PORT: "8080"
+      # Bot do Telegram (opcional; veja docs/telegram.md). Só o app recebe o token.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_CHAT_IDS: ${TELEGRAM_ALLOWED_CHAT_IDS:-}
     ports:
       - "127.0.0.1:${MYBOARD_PORT:-8090}:8080"
     stop_grace_period: 30s
