@@ -3,6 +3,7 @@
 # ---- Build ----
 # Roda na arquitetura de quem constrói (rápido, sem emulação). O resultado é TypeScript
 # executado direto pelo Node e dependências sem partes nativas, então serve para amd64 e arm64.
+# A etapa de execução só remove arquivos (RUN rm), o que funciona igual sob emulação.
 FROM --platform=$BUILDPLATFORM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -20,6 +21,10 @@ RUN npm run build && npm prune --omit=dev
 # ---- Execução ----
 FROM node:26-alpine
 ENV NODE_ENV=production
+# O app não usa npm, npx nem corepack em execução: sem eles, menos superfície de ataque
+# (o npm traz dependências próprias, como o tar, que acumulam alertas de segurança).
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
