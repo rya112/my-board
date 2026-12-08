@@ -15,7 +15,24 @@ describe('lerConfig', () => {
       porta: 8080,
       fuso: 'America/Sao_Paulo',
       telegram: null,
+      ia: null,
     });
+  });
+
+  it('IA com chave: modelo e limite padrão, ou os configurados', () => {
+    expect(lerConfig({ ...BASE, ANTHROPIC_API_KEY: ' sk-x ' }).ia).toEqual({
+      apiKey: 'sk-x',
+      modelo: 'claude-haiku-5-5',
+      limiteDiario: 50,
+    });
+    expect(
+      lerConfig({ ...BASE, ANTHROPIC_API_KEY: 'sk-x', MYBOARD_IA_MODELO: 'claude-sonnet-5-5', MYBOARD_IA_LIMITE_DIARIO: '0' }).ia,
+    ).toEqual({ apiKey: 'sk-x', modelo: 'claude-sonnet-5-5', limiteDiario: 0 });
+  });
+
+  it('recusa limite diário inválido', () => {
+    expect(() => lerConfig({ ...BASE, ANTHROPIC_API_KEY: 'sk-x', MYBOARD_IA_LIMITE_DIARIO: '-1' })).toThrow(/LIMITE_DIARIO/);
+    expect(() => lerConfig({ ...BASE, ANTHROPIC_API_KEY: 'sk-x', MYBOARD_IA_LIMITE_DIARIO: 'muito' })).toThrow(/LIMITE_DIARIO/);
   });
 
   it('recusa porta e fuso inválidos', () => {

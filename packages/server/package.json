@@ -9,9 +9,11 @@
     "typecheck": "tsc -p tsconfig.json",
     "start": "node src/main.ts",
     "db:migrar": "node src/db/migrar.ts",
-    "db:gerar": "drizzle-kit generate"
+    "db:gerar": "drizzle-kit generate",
+    "avaliar:captura": "node scripts/avaliar-captura.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@hono/node-server": "^2.1.11",
     "@my-board/connectors": "*",
     "@my-board/core": "*",
@@ -20,7 +22,8 @@
     "drizzle-orm": "^0.45.4",
     "grammy": "^1.48.0",
     "hono": "^5.0.0",
-    "postgres": "^3.4.10"
+    "postgres": "^3.4.10",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "drizzle-kit": "^0.31.11"

@@ -1,8 +1,17 @@
 import { FUSO_PADRAO } from '@my-board/core';
+import { MODELO_PADRAO } from './captura/interpretador.ts';
+import { LIMITE_DIARIO_PADRAO } from './captura/servico.ts';
 
 export interface ConfigTelegram {
   readonly token: string;
   readonly chatsAutorizados: ReadonlySet<number>;
+}
+
+export interface ConfigIa {
+  readonly apiKey: string;
+  readonly modelo: string;
+  /** Propostas montadas pela IA a cada 24 h; acima disso, proposta simples. */
+  readonly limiteDiario: number;
 }
 
 export interface Config {
@@ -12,6 +21,18 @@ export interface Config {
   readonly fuso: string;
   /** `null`: bot desligado (sem TELEGRAM_BOT_TOKEN). */
   readonly telegram: ConfigTelegram | null;
+  /** `null`: captura sem IA (sem ANTHROPIC_API_KEY). */
+  readonly ia: ConfigIa | null;
+}
+
+function lerIa(env: Readonly<Record<string, string | undefined>>): ConfigIa | null {
+  const apiKey = env.ANTHROPIC_API_KEY?.trim();
+  if (!apiKey) return null;
+  const modelo = env.MYBOARD_IA_MODELO?.trim() || MODELO_PADRAO;
+  const bruto = env.MYBOARD_IA_LIMITE_DIARIO?.trim();
+  const limiteDiario = bruto ? Number(bruto) : LIMITE_DIARIO_PADRAO;
+  if (!Number.isInteger(limiteDiario) || limiteDiario < 0) throw new Error(`MYBOARD_IA_LIMITE_DIARIO inválido: ${bruto}`);
+  return { apiKey, modelo, limiteDiario };
 }
 
 function lerTelegram(env: Readonly<Record<string, string | undefined>>): ConfigTelegram | null {
@@ -46,5 +67,5 @@ export function lerConfig(env: Readonly<Record<string, string | undefined>>): Co
   }
 
   // Fora do contêiner, só a própria máquina acessa. O compose define HOST=0.0.0.0.
-  return { databaseUrl, host: env.HOST ?? '127.0.0.1', porta, fuso, telegram: lerTelegram(env) };
+  return { databaseUrl, host: env.HOST ?? '127.0.0.1', porta, fuso, telegram: lerTelegram(env), ia: lerIa(env) };
 }

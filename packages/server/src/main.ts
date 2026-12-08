@@ -5,6 +5,9 @@ import { trip } from '@my-board/trip';
 import { criarBot } from './bot/bot.ts';
 import { COMANDOS } from './bot/mensagens.ts';
 import { criarVigia } from './bot/vigia.ts';
+import { criarInterpretadorClaude } from './captura/interpretador.ts';
+import { criarRepositorioCapturas } from './captura/repositorio.ts';
+import { criarServicoCaptura } from './captura/servico.ts';
 import { lerConfig } from './config.ts';
 import { criarBanco } from './db/cliente.ts';
 import { criarApp } from './http.ts';
@@ -13,13 +16,27 @@ import { criarRepositorioTarefas } from './tarefas/repositorio.ts';
 const config = lerConfig(process.env);
 const banco = criarBanco(config.databaseUrl);
 const tarefas = criarRepositorioTarefas(banco);
+const capturas = criarRepositorioCapturas(banco);
+const captura = criarServicoCaptura({
+  capturas,
+  interpretador: config.ia ? criarInterpretadorClaude({ apiKey: config.ia.apiKey, modelo: config.ia.modelo }) : null,
+  fuso: config.fuso,
+  ...(config.ia ? { limiteDiario: config.ia.limiteDiario } : {}),
+});
 
 const subprojetos: readonly Subprojeto[] = [finance, trip];
 const ativos = subprojetos.filter((s) => subprojetoAtivo(s, process.env)).map((s) => s.nome);
 
 // Bot do Telegram por long polling: nenhuma porta aberta, nenhum webhook.
 const bot = config.telegram
-  ? criarBot({ token: config.telegram.token, chatsAutorizados: config.telegram.chatsAutorizados, tarefas, fuso: config.fuso })
+  ? criarBot({
+      token: config.telegram.token,
+      chatsAutorizados: config.telegram.chatsAutorizados,
+      tarefas,
+      capturas,
+      captura,
+      fuso: config.fuso,
+    })
   : null;
 const vigia = bot
   ? criarVigia(bot.api, { aoFalhar: (e) => console.log(`Telegram sem resposta: ${e instanceof Error ? e.name : e}`) })
@@ -50,6 +67,7 @@ if (bot && vigia) {
       console.error(`O bot parou: ${erro instanceof Error ? erro.message : erro}`);
       process.exit(1);
     });
+  console.log(config.ia ? `Captura com IA (${config.ia.modelo}).` : 'Captura sem IA (sem ANTHROPIC_API_KEY).');
 } else {
   console.log('Bot do Telegram desligado (sem TELEGRAM_BOT_TOKEN).');
 }

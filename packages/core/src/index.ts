@@ -17,4 +17,19 @@ export function subprojetoAtivo(subprojeto: Subprojeto, env: Readonly<Record<str
   return env[subprojeto.variavelAtivacao] === 'true';
 }
 
+export {
+  DIAS_SEMANA,
+  type DiaSemana,
+  dataValida,
+  descreverProposta,
+  descreverRecorrencia,
+  horaValida,
+  MAX_TITULO,
+  type Proposta,
+  propostaSimples,
+  type Recorrencia,
+  TIPOS_CAPTURA,
+  type TipoCaptura,
+  validarProposta,
+} from './captura.ts';
 export { diaCurto, diaNoFuso, FUSO_PADRAO, somarDias } from './datas.ts';

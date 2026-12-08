@@ -1,4 +1,4 @@
-import { diaCurto } from '@my-board/core';
+import { descreverProposta, diaCurto, type Proposta } from '@my-board/core';
 import type { Dia, TarefaResumo } from '../tarefas/repositorio.ts';
 
 /** Qual lista está na tela: hoje (concluir e adiar), só concluir ou só adiar. */
@@ -79,7 +79,10 @@ export const AJUDA = [
   '/feito · marcar tarefas como feitas',
   '/adiar · passar tarefas para amanhã',
   '/nova <i>título</i> · criar uma tarefa para hoje',
+  '/ideias · as últimas ideias guardadas',
   '/ajuda · esta mensagem',
+  '',
+  'Ou escreva livremente, como “pagar IPVA sexta” ou “ideia: vídeo sobre RAG”: eu monto uma proposta e só gravo depois do seu “Sim”.',
 ].join('\n');
 
 export const COMANDOS = [
@@ -87,5 +90,50 @@ export const COMANDOS = [
   { command: 'feito', description: 'Marcar tarefas como feitas' },
   { command: 'adiar', description: 'Passar tarefas para amanhã' },
   { command: 'nova', description: 'Criar uma tarefa para hoje' },
+  { command: 'ideias', description: 'Últimas ideias guardadas' },
   { command: 'ajuda', description: 'Comandos do bot' },
 ] as const;
+
+/** Botões da captura: c|s (sim), c|n (não), c|e (editar) e o id da captura. */
+export type AcaoCaptura = 's' | 'n' | 'e';
+
+export function dadosCaptura(acao: AcaoCaptura, id: string): string {
+  return `c|${acao}|${id}`;
+}
+
+export function lerDadosCaptura(dados: string): { acao: AcaoCaptura; id: string } | null {
+  const [prefixo, acao, id, ...resto] = dados.split('|');
+  if (prefixo !== 'c' || resto.length > 0 || !id) return null;
+  if (acao !== 's' && acao !== 'n' && acao !== 'e') return null;
+  return { acao, id };
+}
+
+export function telaProposta(id: string, proposta: Proposta, hoje: string, aviso?: string): Tela {
+  const avisoHtml = aviso ? `\n\n<i>${escapar(aviso)}</i>` : '';
+  return {
+    texto: `${escapar(descreverProposta(proposta, hoje))}${avisoHtml}`,
+    teclado: [
+      [
+        { texto: '✅ Sim', dados: dadosCaptura('s', id) },
+        { texto: '✏️ Editar', dados: dadosCaptura('e', id) },
+        { texto: '✖️ Não', dados: dadosCaptura('n', id) },
+      ],
+    ],
+  };
+}
+
+/** Texto que substitui a proposta depois do “Sim”. */
+export function textoCriada(destino: 'tarefa' | 'ideia', proposta: Proposta, hoje: string): string {
+  if (destino === 'ideia') return `💡 Ideia guardada: ${escapar(proposta.titulo)}`;
+  // A descrição é uma pergunta ("Criar a tarefa “X” para sex 11/12?"): vira afirmação.
+  const descricao = descreverProposta(proposta, hoje)
+    .replace(/^Criar a tarefa /, '')
+    .replace(/^Anotar o evento /, '')
+    .replace(/\?$/, '');
+  return `✅ ${proposta.tipo === 'evento' ? 'Evento anotado' : 'Tarefa criada'}: ${escapar(descricao)}`;
+}
+
+export function telaIdeias(lista: readonly { texto: string }[]): string {
+  if (lista.length === 0) return 'Nenhuma ideia guardada ainda. Escreva, por exemplo, “ideia: vídeo sobre RAG em Java”.';
+  return `<b>Últimas ideias</b>\n\n${lista.map((i) => `💡 ${escapar(i.texto)}`).join('\n')}`;
+}
