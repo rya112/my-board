@@ -80,6 +80,9 @@ services:
       # Bot do Telegram (opcional; veja docs/telegram.md). Só o app recebe o token.
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_ALLOWED_CHAT_IDS: ${TELEGRAM_ALLOWED_CHAT_IDS:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MYBOARD_IA_MODELO: ${MYBOARD_IA_MODELO:-}
+      MYBOARD_IA_LIMITE_DIARIO: ${MYBOARD_IA_LIMITE_DIARIO:-}
     ports:
       - "127.0.0.1:${MYBOARD_PORT:-8090}:8080"
     stop_grace_period: 30s

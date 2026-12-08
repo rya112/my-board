@@ -22,7 +22,15 @@ describe.skipIf(SEM_BANCO)('banco (Postgres)', () => {
     await expect(migrar(url)).resolves.toBeUndefined();
     const tabelas = await banco.sql<{ table_name: string }[]>`
       select table_name from information_schema.tables where table_schema = 'core' order by table_name`;
-    expect(tabelas.map((t) => t.table_name)).toEqual(['conclusoes', 'configuracoes', 'rotinas', 'tarefas', 'xp_lancamentos']);
+    expect(tabelas.map((t) => t.table_name)).toEqual([
+      'capturas',
+      'conclusoes',
+      'configuracoes',
+      'ideias',
+      'rotinas',
+      'tarefas',
+      'xp_lancamentos',
+    ]);
   });
 
   it('cria tarefa com os valores padrão', async () => {

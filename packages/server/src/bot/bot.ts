@@ -1,14 +1,29 @@
 import { diaNoFuso, somarDias } from '@my-board/core';
 import { Bot, type Context, InlineKeyboard } from 'grammy';
 import type { BotFullInfo } from 'grammy/types';
+import type { RepositorioCapturas } from '../captura/repositorio.ts';
+import { AVISOS, MAX_TEXTO_CAPTURA, type ServicoCaptura } from '../captura/servico.ts';
 import type { RepositorioTarefas } from '../tarefas/repositorio.ts';
-import { AJUDA, lerDadosBotao, type Modo, type Tela, telaDoDia } from './mensagens.ts';
+import {
+  AJUDA,
+  escapar,
+  lerDadosBotao,
+  lerDadosCaptura,
+  type Modo,
+  type Tela,
+  telaDoDia,
+  telaIdeias,
+  telaProposta,
+  textoCriada,
+} from './mensagens.ts';
 
 export interface OpcoesBot {
   readonly token: string;
   /** Só estes chats são atendidos; o resto é ignorado em silêncio e registrado no log. */
   readonly chatsAutorizados: ReadonlySet<number>;
   readonly tarefas: RepositorioTarefas;
+  readonly capturas: RepositorioCapturas;
+  readonly captura: ServicoCaptura;
   readonly fuso: string;
   readonly agora?: () => Date;
   readonly log?: (mensagem: string) => void;
@@ -56,6 +71,53 @@ export function criarBot(opcoes: OpcoesBot): Bot {
     await ctx.reply(`Criada para hoje: ${tarefa.titulo}`);
   });
 
+  bot.command('ideias', async (ctx) => {
+    await ctx.reply(telaIdeias(await opcoes.capturas.ultimasIdeias(10)), { parse_mode: 'HTML' });
+  });
+
+  // Botões da captura (c|...). Vem antes do tratador geral, que só conhece f| e a|.
+  bot.callbackQuery(/^c\|/, async (ctx) => {
+    const botao = lerDadosCaptura(ctx.callbackQuery.data);
+    const chatId = ctx.chat?.id;
+    if (!botao || chatId === undefined) {
+      await ctx.answerCallbackQuery({ text: 'Botão antigo ou inválido.' });
+      return;
+    }
+
+    if (botao.acao === 's') {
+      const r = await opcoes.capturas.confirmar(botao.id, chatId, agora());
+      if (r.status === 'indisponivel') {
+        await ctx.answerCallbackQuery({ text: 'Essa proposta já foi respondida.' });
+        return;
+      }
+      if (r.status === 'expirada') {
+        await ctx.answerCallbackQuery({ text: 'Proposta expirada.' });
+        await ctx.editMessageText('⌛ Proposta expirada (mais de 1 hora). Mande a mensagem de novo.');
+        return;
+      }
+      await ctx.answerCallbackQuery({ text: r.destino === 'ideia' ? 'Ideia guardada' : 'Criada' });
+      await ctx.editMessageText(textoCriada(r.destino, r.proposta, hoje()), { parse_mode: 'HTML' });
+      return;
+    }
+
+    const descartada = await opcoes.capturas.descartar(botao.id, chatId, agora());
+    if (!descartada) {
+      await ctx.answerCallbackQuery({ text: 'Essa proposta já foi respondida.' });
+      return;
+    }
+    await ctx.answerCallbackQuery();
+    if (botao.acao === 'n') {
+      await ctx.editMessageText('✖️ Descartada. Nada foi gravado.');
+      return;
+    }
+    // Editar: devolve o texto original para copiar, corrigir e mandar de novo.
+    await ctx.editMessageText('✏️ Descartada. Corrija o texto abaixo e mande de novo.');
+    await ctx.reply(`<code>${escapar(descartada.texto)}</code>`, {
+      parse_mode: 'HTML',
+      reply_markup: { force_reply: true, input_field_placeholder: 'Mensagem corrigida' },
+    });
+  });
+
   bot.on('callback_query:data', async (ctx) => {
     const botao = lerDadosBotao(ctx.callbackQuery.data);
     if (!botao) {
@@ -74,9 +136,24 @@ export function criarBot(opcoes: OpcoesBot): Bot {
     await ctx.editMessageText(tela.texto, { parse_mode: 'HTML', reply_markup: teclado(tela) ?? new InlineKeyboard() });
   });
 
-  bot.on('message:text', (ctx) =>
-    ctx.reply('Para criar uma tarefa, use /nova seguido do título. A captura por texto livre chega em breve. /ajuda mostra os comandos.'),
-  );
+  bot.on('message:text', async (ctx) => {
+    const texto = ctx.message.text.trim();
+    if (texto.startsWith('/')) {
+      await ctx.reply('Comando desconhecido. /ajuda mostra os comandos.');
+      return;
+    }
+    if (texto.length > MAX_TEXTO_CAPTURA) {
+      await ctx.reply(`Mensagem longa demais para virar tarefa (máximo de ${MAX_TEXTO_CAPTURA} caracteres).`);
+      return;
+    }
+    // "digitando..." enquanto a IA pensa; se falhar, não importa.
+    await ctx.replyWithChatAction('typing').catch(() => {});
+    const pendente = await opcoes.captura.propor(ctx.chat.id, texto);
+    const aviso = pendente.motivo && pendente.motivo !== 'sem-ia' ? AVISOS[pendente.motivo] : undefined;
+    const tela = telaProposta(pendente.id, pendente.proposta, hoje(), aviso);
+    const markup = teclado(tela);
+    await ctx.reply(tela.texto, { parse_mode: 'HTML', ...(markup ? { reply_markup: markup } : {}) });
+  });
 
   bot.catch((erro) => {
     // O texto das mensagens não vai para o log. Erros do Drizzle trazem os parâmetros da consulta

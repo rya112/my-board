@@ -6,7 +6,7 @@
  * Mudou algo aqui? Rode `npm run db:gerar -w @my-board/server` e versione a migração.
  */
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, index, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, date, index, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const core = pgSchema('core');
 
@@ -87,4 +87,35 @@ export const configuracoes = core.table('configuracoes', {
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
+});
+
+export const estadoCaptura = core.enum('estado_captura', ['pendente', 'confirmada', 'descartada', 'expirada']);
+
+/**
+ * Mensagem livre aguardando o "Sim" (#7). A proposta fica aqui até ser confirmada,
+ * descartada ou expirar (1 h); só então vira tarefa ou ideia.
+ */
+export const capturas = core.table(
+  'capturas',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    chatId: bigint('chat_id', { mode: 'number' }).notNull(),
+    /** Texto enviado, para o botão Editar devolver ao usuário. */
+    texto: text('texto').notNull(),
+    proposta: jsonb('proposta').notNull(),
+    /** Quem montou a proposta: a IA ou a regra simples (sem chave, erro ou limite diário). */
+    via: text('via').notNull(),
+    estado: estadoCaptura('estado').notNull().default('pendente'),
+    criadaEm: instante('criada_em').notNull().defaultNow(),
+    resolvidaEm: instante('resolvida_em'),
+  },
+  (t) => [check('capturas_via_valida', sql`${t.via} in ('ia', 'simples')`), index('capturas_criada_idx').on(t.criadaEm)],
+);
+
+/** Entrada de ideias: o que não é tarefa nem compromisso (#7). */
+export const ideias = core.table('ideias', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  texto: text('texto').notNull(),
+  origem: text('origem').notNull().default('manual'),
+  criadaEm: instante('criada_em').notNull().defaultNow(),
 });
