@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "io.github.rya112.myboard"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // O workflow de release passa a versão da tag (vX.Y.Z); fora dele, versão de desenvolvimento.
+        versionCode((project.findProperty('myboardVersionCode') ?: '1') as Integer)
+        versionName(project.findProperty('myboardVersionName') ?: '0.0.0-dev')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,8 +25,9 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Sem R8: os plugins do Capacitor são carregados por reflexão, e o código aberto não
+            // ganha nada com ofuscação. Assim o release roda o mesmo código que o CI testa.
+            minifyEnabled false
         }
     }
 }

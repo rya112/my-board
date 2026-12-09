@@ -4,6 +4,10 @@ Painel pessoal da vida num app Android: tarefas, rotina e agenda, com gamificaç
 
 > **Em construção.** O plano está nas [issues](https://github.com/rya112/my-board/issues) e nos [milestones](https://github.com/rya112/my-board/milestones). O porquê do desenho está em [docs/arquitetura.md](docs/arquitetura.md).
 
+## Instalar
+
+Baixe o APK em [Releases](https://github.com/rya112/my-board/releases). Antes de instalar, confira o checksum e o certificado de assinatura com os passos de [docs/release.md](docs/release.md#conferir-o-apk).
+
 ## Privacidade
 
 - Os dados ficam no aparelho. Nada de analytics, telemetria ou SDK de terceiros.

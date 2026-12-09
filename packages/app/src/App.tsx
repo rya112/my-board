@@ -7,6 +7,19 @@ import type { Dados } from './dados.ts';
 import { adiarLocal, concluirLocal, editarLocal, removerLocal, separar, vazio } from './estado.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
 
+/** Página das versões publicadas: o app não consulta nada, quem abre é o navegador. */
+export const PAGINA_VERSOES = 'https://github.com/rya112/my-board/releases';
+
+/** A versão instalada; nas publicadas, o link para ver se há uma mais nova. */
+function Versao() {
+  if (!/^v\d+\.\d+\.\d+$/.test(__BUILD__)) return <>{__BUILD__}</>;
+  return (
+    <a href={PAGINA_VERSOES} aria-label={`Versão ${__BUILD__.slice(1)}: ver se há uma mais nova no GitHub`}>
+      {__BUILD__}
+    </a>
+  );
+}
+
 /** Quanto tempo a barra "Desfazer" fica na tela. */
 export const TEMPO_DESFAZER_MS = 6000;
 
@@ -186,7 +199,7 @@ export function App({
       <Secao titulo="Próximas" tarefas={hoje.proximas} dia={hoje.dia} acoes={acoes} recolhida />
       <Secao titulo="Sem prazo" tarefas={hoje.semPrazo} dia={hoje.dia} acoes={acoes} recolhida />
       <p class="rodape">
-        <a href="#avisos">🔔 Avisos</a> · <a href="#backup">💾 Backup</a> · <a href="#diagnostico">Diagnóstico</a> · {__BUILD__}
+        <a href="#avisos">🔔 Avisos</a> · <a href="#backup">💾 Backup</a> · <a href="#diagnostico">Diagnóstico</a> · <Versao />
       </p>
       {lote && confirmarLote ? (
         <BarraConfirmar

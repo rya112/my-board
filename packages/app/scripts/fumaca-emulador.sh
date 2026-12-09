@@ -6,10 +6,13 @@
 # 3. fecha o app de vez, abre de novo e confere que a tarefa continua lá (gravou no SQLite);
 # 4. compartilha texto de outro app, com o app aberto e com o app fechado;
 # 5. liga os avisos, espera o check-in sair e toca em "Concluir" com o app fechado;
-# 6. cria um backup e confere que o arquivo sai cifrado pela tela de compartilhar.
+# 6. cria um backup e confere que o arquivo sai cifrado pela tela de compartilhar;
+# 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
+#    app não é depurável.
 set -euo pipefail
 
 apk="$1"
+apk_release="${2:-}"
 pacote=io.github.rya112.myboard
 tarefa=TarefaDoEmulador
 mkdir -p emulador
@@ -228,6 +231,23 @@ if grep -q "$tarefa" emulador/backup.myboard; then falhar "O arquivo do backup t
 adb shell input keyevent KEYCODE_BACK
 esperar 'Backup criado.' || falhar "O app não confirmou o backup."
 echo "Backup: arquivo cifrado entregue à tela de compartilhar."
+
+if [ -n "$apk_release" ]; then
+  # Outra assinatura: o Android só aceita por cima depois de desinstalar.
+  adb uninstall "$pacote" >/dev/null
+  adb install "$apk_release"
+  if adb shell run-as "$pacote" true 2>/dev/null; then falhar "O APK de release está depurável."; fi
+  adb logcat -c
+  abrir
+  # Sem DevTools no release: lê a tela pela árvore de acessibilidade.
+  abriu=false
+  for _ in $(seq 1 30); do
+    if despejar && grep -q 'Anote acima' emulador/tela.xml; then abriu=true; break; fi
+    sleep 2
+  done
+  $abriu || falhar "A tela Hoje do APK de release não apareceu."
+  echo "APK de release: abre a tela Hoje e não é depurável."
+fi
 
 adb exec-out screencap -p > emulador/hoje.png || true
 adb logcat -d > emulador/logcat.txt || true
