@@ -43,15 +43,24 @@ esperar() {
   return 1
 }
 
-# Toca no centro do primeiro elemento cujo nó contém o texto (tela despejada na hora).
+# Toca no centro do primeiro elemento cujo nó contém o texto; despeja a tela de novo até
+# achar (até ~20 s), porque a árvore de acessibilidade chega depois do texto da página.
 tocar() {
   local alvo="$1" limites
-  despejar || return 1
-  limites=$(grep -o "<node[^>]*${alvo}[^>]*>" emulador/tela.xml | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
-  # shellcheck disable=SC2086
-  set -- $limites
-  [ "$#" -eq 4 ] || { echo "não achei na tela: $alvo"; return 1; }
-  adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+  for _ in $(seq 1 10); do
+    if despejar; then
+      limites=$(grep -o "<node[^>]*${alvo}[^>]*>" emulador/tela.xml | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+      # shellcheck disable=SC2086
+      set -- $limites
+      if [ "$#" -eq 4 ]; then
+        adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+        return 0
+      fi
+    fi
+    sleep 2
+  done
+  echo "não achei na tela: $alvo"
+  return 1
 }
 
 abrir() {
