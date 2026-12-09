@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.rya112.myboard",
+  "appName": "My Board",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": false
+  },
+  "plugins": {
+    "CapacitorSQLite": {
+      "androidIsEncryption": false
+    }
+  }
+}

@@ -232,3 +232,40 @@ button.secundario {
   background: var(--fundo-secao);
   color: var(--texto);
 }
+
+.rodape {
+  margin-top: 32px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.rodape a,
+a.voltar {
+  color: var(--dica);
+}
+
+a.voltar {
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+.tarefa.diagnostico {
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+.tarefa.diagnostico button {
+  flex: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--destaque);
+  color: var(--texto-destaque);
+}
+
+.tarefa.diagnostico button:disabled {
+  opacity: 0.5;
+}
+
+.tarefa.diagnostico p {
+  margin: 4px 0 0;
+}

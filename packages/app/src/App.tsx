@@ -83,6 +83,9 @@ export function App({ dados: recebidos }: { dados?: Dados }) {
         </section>
       )}
       {hoje.semPrazo > 0 && <p class="dica">Sem prazo: {hoje.semPrazo}</p>}
+      <p class="rodape">
+        <a href="#diagnostico">Diagnóstico</a>
+      </p>
     </main>
   );
 }
