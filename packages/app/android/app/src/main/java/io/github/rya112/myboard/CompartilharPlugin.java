@@ -23,8 +23,9 @@ public class CompartilharPlugin extends Plugin {
     @Override
     public void load() {
         pendente = textoDe(getActivity().getIntent());
-        // Não entrega de novo se a tela recarregar.
-        getActivity().setIntent(new Intent(Intent.ACTION_MAIN));
+        // Não entrega de novo se a tela recarregar. Só troca a intent do compartilhar: a de um
+        // botão de notificação tem que chegar ao plugin de notificações, que a lê depois.
+        if (pendente != null) getActivity().setIntent(new Intent(Intent.ACTION_MAIN));
     }
 
     @Override

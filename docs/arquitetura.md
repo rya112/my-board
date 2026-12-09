@@ -16,7 +16,7 @@ Não existe "modo avançado" com servidor: o código do servidor e do bot sai do
 |---|---|
 | App | O frontend em Preact, empacotado com Capacitor para Android |
 | Dados | SQLite dentro do app; a lógica de `core` roda no aparelho |
-| Lembretes | Notificações agendadas no próprio celular (sem serviço de push) |
+| Lembretes | Notificações agendadas no próprio celular, sem serviço de push ([avisos](avisos.md)) |
 | Captura | Regras locais; IA opcional com a chave da própria pessoa |
 | Agenda | Calendário do aparelho (as contas que o celular já sincroniza), sem OAuth |
 | Backup | Arquivo criptografado com senha, guardado onde a pessoa quiser |
@@ -52,6 +52,6 @@ Lições de agentes pessoais na nuvem, como o Muse da Meta (VM na nuvem do forne
 
 ## Limites conhecidos
 
-- Os lembretes ficam no celular; no computador não há app por enquanto.
+- Os lembretes ficam no celular; no computador não há app por enquanto. Os limites dos avisos (fuso, bateria) estão em [avisos](avisos.md).
 - iOS fica para depois (a distribuição custa US$ 99/ano).
 - Sem sincronização, cada aparelho tem os seus dados; o backup é a forma de levar para um celular novo.

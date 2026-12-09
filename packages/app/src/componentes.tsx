@@ -214,13 +214,43 @@ function EditarTarefa({ tarefa, acoes, fechar }: { tarefa: Tarefa; acoes: Acoes;
 }
 
 /** Barra "Concluída · Desfazer", que some sozinha depois de alguns segundos. */
-export function BarraDesfazer({ texto, desfazer }: { texto: string; desfazer(): void }) {
+/** Pergunta no pé da tela antes de uma ação em lote; fica até a pessoa responder. */
+export function BarraConfirmar({
+  texto,
+  botao,
+  confirmar,
+  cancelar,
+}: {
+  texto: string;
+  botao: string;
+  confirmar(): void;
+  cancelar(): void;
+}) {
+  return (
+    <section class="desfazer confirmar-lote" aria-label="Confirmar">
+      <span>{texto}</span>
+      <div class="botoes">
+        <button type="button" onClick={cancelar}>
+          Agora não
+        </button>
+        <button type="button" class="principal" onClick={confirmar}>
+          {botao}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Barra de aviso no pé da tela; com `desfazer`, ganha o botão. */
+export function BarraDesfazer({ texto, desfazer }: { texto: string; desfazer?: () => void }) {
   return (
     <div class="desfazer" role="status">
       <span>{texto}</span>
-      <button type="button" onClick={desfazer}>
-        Desfazer
-      </button>
+      {desfazer && (
+        <button type="button" onClick={desfazer}>
+          Desfazer
+        </button>
+      )}
     </div>
   );
 }

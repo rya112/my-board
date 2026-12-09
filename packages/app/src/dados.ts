@@ -1,4 +1,15 @@
-import { type Ideia, type Proposta, type RepositorioIdeias, type RepositorioTarefas, somarDias } from '@my-board/core';
+import {
+  AVISOS_PADRAO,
+  type ConfigAvisos,
+  type Ideia,
+  lerConfigAvisos,
+  type Proposta,
+  type RepositorioIdeias,
+  type RepositorioTarefas,
+  somarDias,
+  validarConfigAvisos,
+} from '@my-board/core';
+import type { RepositorioConfiguracoes } from './banco/configuracoes.ts';
 import { tarefaDaProposta } from './captura.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
 
@@ -23,6 +34,18 @@ export interface Dados {
   /** As mais recentes primeiro. */
   ideias(): Promise<Ideia[]>;
   removerIdeia(id: string): Promise<void>;
+  /** Horários dos lembretes e férias (#38). */
+  avisos(): Promise<ConfigAvisos>;
+  /** Recusa (com a mensagem para a tela) uma configuração inválida. */
+  salvarAvisos(config: ConfigAvisos): Promise<void>;
+}
+
+/** Chave da configuração dos avisos na tabela `configuracoes`. */
+export const CHAVE_AVISOS = 'avisos';
+
+function exigirConfigValida(config: ConfigAvisos): void {
+  const erro = validarConfigAvisos(config);
+  if (erro) throw new Error(erro);
 }
 
 type Estado = 'aberta' | 'concluida' | 'removida';
@@ -39,6 +62,7 @@ const porPrazo = (a: Tarefa, b: Tarefa) => (a.prazo ?? '').localeCompare(b.prazo
 export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = []): Dados {
   const registros = new Map<string, Registro>(iniciais.map((t) => [t.id, { tarefa: t, estado: 'aberta', feitaEm: null }]));
   const listaIdeias: Ideia[] = [];
+  let avisos = AVISOS_PADRAO;
   let contador = 0;
 
   function aberta(id: string): Registro {
@@ -74,6 +98,13 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
     },
     async ideias() {
       return [...listaIdeias];
+    },
+    async avisos() {
+      return avisos;
+    },
+    async salvarAvisos(config) {
+      exigirConfigValida(config);
+      avisos = config;
     },
     async removerIdeia(id) {
       const i = listaIdeias.findIndex((x) => x.id === id);
@@ -118,7 +149,11 @@ export function tarefasDeExemplo(dia: string): Tarefa[] {
 
 /** A tela Hoje sobre os repositórios do banco. */
 export function dadosDoRepositorio(
-  { tarefas: repo, ideias }: { tarefas: RepositorioTarefas; ideias: RepositorioIdeias },
+  {
+    tarefas: repo,
+    ideias,
+    configuracoes,
+  }: { tarefas: RepositorioTarefas; ideias: RepositorioIdeias; configuracoes: RepositorioConfiguracoes },
   dia: () => string,
 ): Dados {
   async function exigir<T>(resultado: Promise<T | null>, id: string): Promise<void> {
@@ -145,6 +180,11 @@ export function dadosDoRepositorio(
     ideias: () => ideias.listar(),
     async removerIdeia(id) {
       if (!(await ideias.remover(id))) throw new Error(`ideia não existe: ${id}`);
+    },
+    avisos: async () => lerConfigAvisos(await configuracoes.ler(CHAVE_AVISOS)),
+    async salvarAvisos(config) {
+      exigirConfigValida(config);
+      await configuracoes.gravar(CHAVE_AVISOS, config);
     },
   };
 }

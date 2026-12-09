@@ -2,8 +2,11 @@ import { Capacitor } from '@capacitor/core';
 import { diaNoFuso } from '@my-board/core';
 import { render } from 'preact';
 import { lazy, Suspense } from 'preact/compat';
-import { useEffect, useState } from 'preact/hooks';
-import { App } from './App.tsx';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { App, type DaNotificacao } from './App.tsx';
+import { Avisos, type Permissoes } from './Avisos.tsx';
+import { executarAcao } from './avisos/acoes.ts';
+import type { AcaoDeAviso } from './avisos/notificacoes.ts';
 import type { Compartilhado } from './Captura.tsx';
 import { ouvirCompartilhamentos } from './compartilhar.ts';
 import { type Dados, dadosDoRepositorio, dadosEmMemoria, tarefasDeExemplo } from './dados.ts';
@@ -13,48 +16,116 @@ import './estilo.css';
 // Carregada só quando aberta: os plugins nativos não pesam na tela Hoje.
 const Diagnostico = lazy(() => import('./diagnostico/Diagnostico.tsx').then((m) => ({ default: m.Diagnostico })));
 
+const fusoDoAparelho = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /** O dia de hoje no fuso do próprio aparelho. */
 function diaDeHoje(): string {
-  return diaNoFuso(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  return diaNoFuso(new Date(), fusoDoAparelho());
 }
 
-/** No aparelho, o SQLite; no navegador (desenvolvimento), exemplos em memória. */
-async function abrirDados(): Promise<Dados> {
-  if (!Capacitor.isNativePlatform()) return dadosEmMemoria(diaDeHoje, tarefasDeExemplo(diaDeHoje()));
-  const [{ abrirBancoDoAparelho }, { criarRepositorioTarefas }, { criarRepositorioIdeias }] = await Promise.all([
-    import('./banco/capacitor.ts'),
-    import('./banco/tarefas.ts'),
-    import('./banco/ideias.ts'),
+interface Abertos {
+  readonly dados: Dados;
+  readonly permissoes: Permissoes | null;
+}
+
+/**
+ * No aparelho, o SQLite, e os avisos reagendados a cada mudança, ao abrir e ao voltar para o
+ * app (pega também a virada do dia e a mudança de fuso). No navegador (desenvolvimento),
+ * exemplos em memória e nenhum aviso.
+ */
+async function abrirDados(): Promise<Abertos> {
+  if (!Capacitor.isNativePlatform()) {
+    return { dados: dadosEmMemoria(diaDeHoje, tarefasDeExemplo(diaDeHoje())), permissoes: null };
+  }
+  const [{ abrirBancoDoAparelho }, { criarRepositorioTarefas }, { criarRepositorioIdeias }, { criarRepositorioConfiguracoes }] =
+    await Promise.all([
+      import('./banco/capacitor.ts'),
+      import('./banco/tarefas.ts'),
+      import('./banco/ideias.ts'),
+      import('./banco/configuracoes.ts'),
+    ]);
+  const [aparelho, { coalescer, comReagendamento, reagendar }] = await Promise.all([
+    import('./avisos/aparelho.ts'),
+    import('./avisos/reagendar.ts'),
   ]);
   const banco = await abrirBancoDoAparelho();
   const relogio = { agora: () => new Date(), dia: diaDeHoje };
-  return dadosDoRepositorio(
-    { tarefas: criarRepositorioTarefas(banco, relogio), ideias: criarRepositorioIdeias(banco, relogio) },
+  const dados = dadosDoRepositorio(
+    {
+      tarefas: criarRepositorioTarefas(banco, relogio),
+      ideias: criarRepositorioIdeias(banco, relogio),
+      configuracoes: criarRepositorioConfiguracoes(banco, relogio),
+    },
     diaDeHoje,
   );
+  const agenda = { permissao: aparelho.permissaoDosAvisos, agendar: aparelho.agendarNoAparelho };
+  const disparar = coalescer(
+    () => reagendar(dados, agenda, new Date(), fusoDoAparelho()),
+    (e) => console.error('Não foi possível agendar os avisos', e),
+  );
+  void disparar();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void disparar();
+  });
+  return {
+    dados: comReagendamento(dados, () => void disparar()),
+    permissoes: { ver: aparelho.permissaoDosAvisos, pedir: aparelho.pedirPermissaoDosAvisos },
+  };
 }
 
 function Raiz() {
   const [rota, setRota] = useState(location.hash);
-  const [dados, setDados] = useState<Dados | null>(null);
+  const [abertos, setAbertos] = useState<Abertos | null>(null);
+  const [notificacao, setNotificacao] = useState<DaNotificacao | null>(null);
+  // Botões tocados nas notificações, esperando o banco abrir.
+  const fila = useRef<AcaoDeAviso[]>([]);
+  const [naFila, setNaFila] = useState(0);
+  const dados = abertos?.dados ?? null;
   const [erro, setErro] = useState<string | null>(null);
   const [compartilhado, setCompartilhado] = useState<Compartilhado | null>(null);
 
   useEffect(() => {
     const mudou = () => setRota(location.hash);
     addEventListener('hashchange', mudou);
-    abrirDados().then(setDados, (e: unknown) => setErro(e instanceof Error ? e.message : String(e)));
+    abrirDados().then(setAbertos, (e: unknown) => setErro(e instanceof Error ? e.message : String(e)));
     // Texto compartilhado de outro app: abre a tela Hoje com a captura já proposta.
     let n = 0;
     const parar = ouvirCompartilhamentos((texto) => {
       setCompartilhado({ texto, n: ++n });
       if (location.hash !== '' && location.hash !== '#hoje') location.hash = '#hoje';
     });
+    // Botão de uma notificação (concluir, adiar): executa quando o banco abrir.
+    let pararAvisos: (() => Promise<void>) | null = null;
+    if (Capacitor.isNativePlatform()) {
+      void import('./avisos/aparelho.ts').then(({ ouvirAcoesDosAvisos }) => {
+        pararAvisos = ouvirAcoesDosAvisos((acao) => {
+          fila.current.push(acao);
+          setNaFila((n) => n + 1);
+        });
+      });
+    }
     return () => {
       removeEventListener('hashchange', mudou);
       void parar.then((f) => f());
+      void pararAvisos?.();
     };
   }, []);
+
+  useEffect(() => {
+    if (!dados || fila.current.length === 0) return;
+    const acoes = fila.current.splice(0);
+    void (async () => {
+      for (const acao of acoes) {
+        try {
+          const resultado = await executarAcao(dados, acao);
+          setNotificacao((n) => ({ resultado, n: (n?.n ?? 0) + 1 }));
+        } catch {
+          setNotificacao((n) => ({ resultado: { texto: 'Não foi possível fazer o que a notificação pediu.' }, n: (n?.n ?? 0) + 1 }));
+        }
+      }
+      if (location.hash !== '' && location.hash !== '#hoje') location.hash = '#hoje';
+    })();
+  }, [dados, naFila]);
 
   if (rota === '#diagnostico') {
     return (
@@ -72,7 +143,8 @@ function Raiz() {
   }
   if (!dados) return <main class="aviso">Carregando…</main>;
   if (rota === '#ideias') return <Ideias dados={dados} />;
-  return <App dados={dados} compartilhado={compartilhado} />;
+  if (rota === '#avisos') return <Avisos dados={dados} permissoes={abertos?.permissoes ?? null} />;
+  return <App dados={dados} compartilhado={compartilhado} notificacao={notificacao} />;
 }
 
 const raiz = document.getElementById('app');

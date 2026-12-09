@@ -3,6 +3,22 @@ export const ESFORCOS = ['P', 'M', 'G'] as const;
 export type Esforco = (typeof ESFORCOS)[number];
 
 export {
+  type AcoesDoAviso,
+  AVISOS_PADRAO,
+  type AvisoPlanejado,
+  type ConfigAvisos,
+  DIAS_AGENDADOS,
+  type EntradaPlano,
+  emFerias,
+  type Ferias,
+  ID_AVISOS_MAX,
+  ID_AVISOS_MIN,
+  lerConfigAvisos,
+  MAX_LINHAS_AVISO,
+  planejarAvisos,
+  validarConfigAvisos,
+} from './avisos.ts';
+export {
   DIAS_SEMANA,
   type DiaSemana,
   dataValida,

@@ -3,7 +3,9 @@
 # 1. instala o APK e abre o app: a tela Hoje carrega (WebView, assets locais e CSP sem
 #    permissão de internet) e o banco abre e migra (instalação nova: tela de boas-vindas);
 # 2. cria uma tarefa digitando, como uma pessoa faria;
-# 3. fecha o app de vez, abre de novo e confere que a tarefa continua lá (gravou no SQLite).
+# 3. fecha o app de vez, abre de novo e confere que a tarefa continua lá (gravou no SQLite);
+# 4. compartilha texto de outro app, com o app aberto e com o app fechado;
+# 5. liga os avisos, espera o check-in sair e toca em "Concluir" com o app fechado.
 set -euo pipefail
 
 apk="$1"
@@ -15,21 +17,29 @@ mkdir -p emulador
 # Guarda a última mensagem de erro do dump em emulador/dump.txt.
 despejar() {
   adb shell rm -f /sdcard/tela.xml >/dev/null 2>&1 || true
-  if adb shell uiautomator dump /sdcard/tela.xml > emulador/dump.txt 2>&1     && adb shell cat /sdcard/tela.xml > emulador/tela.xml.novo     && grep -q '<hierarchy' emulador/tela.xml.novo; then
+  if adb shell uiautomator dump /sdcard/tela.xml > emulador/dump.txt 2>&1 &&
+    adb shell cat /sdcard/tela.xml > emulador/tela.xml.novo &&
+    grep -q '<hierarchy' emulador/tela.xml.novo; then
     mv emulador/tela.xml.novo emulador/tela.xml
     return 0
   fi
   return 1
 }
 
-# Lê o texto da página pelo DevTools do WebView (APK de depuração) em emulador/texto.txt.
-# A árvore do uiautomator nem sempre recebe o que o JavaScript acrescenta à página.
-ler_texto() {
+# Avalia uma expressão na página pelo DevTools do WebView (APK de depuração) e imprime o
+# valor; sem expressão, o texto visível. A árvore do uiautomator nem sempre recebe o que o
+# JavaScript acrescenta à página.
+js() {
   local pid
-  pid=$(adb shell pidof "$pacote" | tr -d '') || return 1
+  pid=$(adb shell pidof "$pacote" | tr -d '\r') || return 1
   [ -n "$pid" ] || return 1
   adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" >/dev/null || return 1
-  node "$(dirname "$0")/texto-webview.mjs" 9222 > emulador/texto.txt 2> emulador/texto-erro.txt
+  node "$(dirname "$0")/texto-webview.mjs" 9222 "$@" 2> emulador/texto-erro.txt
+}
+
+# O texto da página em emulador/texto.txt.
+ler_texto() {
+  js > emulador/texto.txt
 }
 
 # Espera até o texto da página conter o padrão (até ~60 s).
@@ -125,6 +135,63 @@ sleep 2
 compartilhar CompartilhadoFrio
 esperar 'Guardar a ideia.*CompartilhadoFrio' || falhar "Compartilhar com o app fechado não abriu a captura."
 echo "Compartilhar com o app fechado: proposta aparece."
+
+# Avisos (#38). Permissão concedida pelo adb (o pedido do Android é uma janela do sistema) e
+# alarme exato liberado, para o check-in sair na hora.
+adb shell pm grant "$pacote" android.permission.POST_NOTIFICATIONS
+adb shell appops set "$pacote" SCHEDULE_EXACT_ALARM allow
+js 'location.hash = "#avisos"' >/dev/null || falhar "Não deu para abrir a tela Avisos."
+esperar 'precisa da permissão' || falhar "A tela Avisos não apareceu."
+tocar 'text="Ligar avisos"' || falhar "Botão Ligar avisos não encontrado."
+esperar 'Avisos ligados' || falhar "Os avisos não ligaram."
+agendados=0
+for _ in $(seq 1 10); do
+  agendados=$(js 'Capacitor.Plugins.LocalNotifications.getPending().then((r) => r.notifications.filter((n) => n.id >= 1000 && n.id < 2000).length)' || echo 0)
+  [ "$agendados" -ge 14 ] && break
+  sleep 2
+done
+[ "$agendados" -ge 14 ] || falhar "Só $agendados avisos agendados."
+echo "Avisos ligados: $agendados agendados."
+
+# Check-in para daqui a 2 minutos (a tarefa do emulador vence hoje e está aberta).
+marcar='(() => {
+  const d = new Date(Date.now() + 120000);
+  const h = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  const e = document.getElementById("aviso-noite");
+  e.value = h;
+  e.dispatchEvent(new Event("input", { bubbles: true }));
+  return h;
+})()'
+hora=$(js "$marcar") || falhar "Não deu para mudar o horário do check-in."
+tocar 'text="Salvar"' || falhar "Botão Salvar não encontrado."
+esperar 'Salvo.' || falhar "O horário do check-in não foi salvo."
+echo "Check-in marcado para $hora."
+saiu=false
+for _ in $(seq 1 120); do
+  if grep -q 'Check-in da noite' <<<"$(adb shell dumpsys notification --noredact)"; then
+    saiu=true
+    break
+  fi
+  sleep 2
+done
+$saiu || falhar "O check-in das $hora não saiu."
+echo "O check-in saiu."
+
+# Fecha o processo sem "forçar parada" (que apagaria a notificação) e toca no botão.
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell am kill "$pacote"
+sleep 2
+if [ -z "$(adb shell pidof "$pacote" | tr -d '\r')" ]; then
+  echo "App fechado."
+else
+  echo "O app não fechou; o toque vai para o app aberto."
+fi
+adb shell cmd statusbar expand-notifications
+sleep 2
+tocar 'text="Concluir"' || falhar "Botão Concluir da notificação não encontrado."
+esperar "Concluída: $tarefa" || falhar "Concluir pela notificação não concluiu a tarefa."
+echo "Concluir pela notificação: tarefa concluída."
 
 adb exec-out screencap -p > emulador/hoje.png || true
 adb logcat -d > emulador/logcat.txt || true
