@@ -40,62 +40,10 @@ export function Cabecalho({ hoje }: { hoje: Hoje }) {
         <h1>Hoje</h1>
         <p class="dica">{diaCurto(hoje.dia)}</p>
       </div>
+      <a class="link-ideias" href="#ideias">
+        💡 Ideias
+      </a>
     </header>
-  );
-}
-
-type Quando = 'hoje' | 'amanha' | 'sem' | 'data';
-
-/** Campo para anotar uma tarefa nova. */
-export function NovaTarefa({ dia, criar }: { dia: string; criar(titulo: string, prazo: string | null): Promise<boolean> }) {
-  const [titulo, setTitulo] = useState('');
-  const [quando, setQuando] = useState<Quando>('hoje');
-  const [data, setData] = useState(somarDias(dia, 1));
-  const [gravando, setGravando] = useState(false);
-
-  const prazo = { hoje: dia, amanha: somarDias(dia, 1), sem: null, data: data || null }[quando];
-  const valido = titulo.trim().length > 0 && !gravando;
-
-  async function enviar(e: Event) {
-    e.preventDefault();
-    if (!valido) return;
-    setGravando(true);
-    if (await criar(titulo.trim(), prazo)) setTitulo('');
-    setGravando(false);
-  }
-
-  return (
-    <form class="nova" onSubmit={enviar}>
-      <label class="oculto" for="nova-titulo">
-        Nova tarefa
-      </label>
-      <input
-        id="nova-titulo"
-        value={titulo}
-        maxLength={MAX_TITULO}
-        placeholder="Nova tarefa…"
-        enterKeyHint="done"
-        autoComplete="off"
-        onInput={(e) => setTitulo(e.currentTarget.value)}
-      />
-      <div class="nova-linha">
-        <label class="oculto" for="nova-quando">
-          Quando
-        </label>
-        <select id="nova-quando" value={quando} onChange={(e) => setQuando(e.currentTarget.value as Quando)}>
-          <option value="hoje">Hoje</option>
-          <option value="amanha">Amanhã</option>
-          <option value="sem">Sem prazo</option>
-          <option value="data">Outra data</option>
-        </select>
-        {quando === 'data' && (
-          <input type="date" aria-label="Data" value={data} min={dia} onInput={(e) => setData(e.currentTarget.value)} />
-        )}
-        <button type="submit" class="principal" disabled={!valido}>
-          Adicionar
-        </button>
-      </div>
-    </form>
   );
 }
 

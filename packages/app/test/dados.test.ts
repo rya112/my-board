@@ -68,4 +68,16 @@ describe('dadosEmMemoria', () => {
     expect(hoje.semPrazo.length).toBe(1);
     expect(hoje.proximas.length).toBe(1);
   });
+
+  it('confirmar proposta e ideias em memória', async () => {
+    const dados = dadosEmMemoria(() => '2026-12-09');
+    await dados.confirmar({ tipo: 'tarefa', titulo: 'Reunião', data: '2026-12-09', hora: '14:30', esforco: 'M', recorrencia: null });
+    await dados.confirmar({ tipo: 'ideia', titulo: 'Livro', data: null, hora: null, esforco: 'M', recorrencia: null });
+    expect((await dados.hoje()).abertas.map((t) => t.titulo)).toEqual(['Reunião às 14:30']);
+    const [ideia] = await dados.ideias();
+    expect(ideia?.texto).toBe('Livro');
+    await dados.removerIdeia(ideia?.id ?? '');
+    expect(await dados.ideias()).toEqual([]);
+    await expect(dados.removerIdeia('x')).rejects.toThrow('não existe');
+  });
 });

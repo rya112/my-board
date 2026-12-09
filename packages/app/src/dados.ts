@@ -1,4 +1,5 @@
-import { type RepositorioTarefas, somarDias } from '@my-board/core';
+import { type Ideia, type Proposta, type RepositorioIdeias, type RepositorioTarefas, somarDias } from '@my-board/core';
+import { tarefaDaProposta } from './captura.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
 
 /**
@@ -17,6 +18,11 @@ export interface Dados {
   remover(id: string): Promise<void>;
   /** Desfaz uma conclusão ou remoção. */
   reabrir(id: string): Promise<void>;
+  /** Grava uma proposta da captura já confirmada: vira tarefa ou ideia. */
+  confirmar(proposta: Proposta): Promise<void>;
+  /** As mais recentes primeiro. */
+  ideias(): Promise<Ideia[]>;
+  removerIdeia(id: string): Promise<void>;
 }
 
 type Estado = 'aberta' | 'concluida' | 'removida';
@@ -32,6 +38,7 @@ const porPrazo = (a: Tarefa, b: Tarefa) => (a.prazo ?? '').localeCompare(b.prazo
 /** Tarefas em memória: somem ao fechar o app. `dia` diz que dia é hoje. */
 export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = []): Dados {
   const registros = new Map<string, Registro>(iniciais.map((t) => [t.id, { tarefa: t, estado: 'aberta', feitaEm: null }]));
+  const listaIdeias: Ideia[] = [];
   let contador = 0;
 
   function aberta(id: string): Registro {
@@ -55,6 +62,23 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
     async criar({ titulo, prazo }) {
       const id = `memoria-${++contador}`;
       registros.set(id, { tarefa: { id, titulo: titulo.trim(), esforco: 'M', prazo }, estado: 'aberta', feitaEm: null });
+    },
+    async confirmar(proposta) {
+      if (proposta.tipo === 'ideia') {
+        listaIdeias.unshift({ id: `ideia-${++contador}`, texto: proposta.titulo, criadaEm: new Date().toISOString() });
+        return;
+      }
+      const { titulo, prazo = null } = tarefaDaProposta(proposta);
+      const id = `memoria-${++contador}`;
+      registros.set(id, { tarefa: { id, titulo, esforco: proposta.esforco, prazo }, estado: 'aberta', feitaEm: null });
+    },
+    async ideias() {
+      return [...listaIdeias];
+    },
+    async removerIdeia(id) {
+      const i = listaIdeias.findIndex((x) => x.id === id);
+      if (i < 0) throw new Error(`ideia não existe: ${id}`);
+      listaIdeias.splice(i, 1);
     },
     async concluir(id) {
       const r = aberta(id);
@@ -92,8 +116,11 @@ export function tarefasDeExemplo(dia: string): Tarefa[] {
   ];
 }
 
-/** A tela Hoje sobre o repositório do banco. */
-export function dadosDoRepositorio(repo: RepositorioTarefas, dia: () => string): Dados {
+/** A tela Hoje sobre os repositórios do banco. */
+export function dadosDoRepositorio(
+  { tarefas: repo, ideias }: { tarefas: RepositorioTarefas; ideias: RepositorioIdeias },
+  dia: () => string,
+): Dados {
   async function exigir<T>(resultado: Promise<T | null>, id: string): Promise<void> {
     if ((await resultado) === null) throw new Error(`tarefa fora do estado esperado: ${id}`);
   }
@@ -111,5 +138,13 @@ export function dadosDoRepositorio(repo: RepositorioTarefas, dia: () => string):
     editar: (id, mudancas) => exigir(repo.editar(id, mudancas), id),
     remover: (id) => exigir(repo.remover(id), id),
     reabrir: (id) => exigir(repo.reabrir(id), id),
+    async confirmar(proposta) {
+      if (proposta.tipo === 'ideia') await ideias.criar(proposta.titulo, 'captura');
+      else await repo.criar(tarefaDaProposta(proposta));
+    },
+    ideias: () => ideias.listar(),
+    async removerIdeia(id) {
+      if (!(await ideias.remover(id))) throw new Error(`ideia não existe: ${id}`);
+    },
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataValida, descreverProposta, horaValida, type Proposta, propostaSimples, validarProposta } from '../src/captura.ts';
+import { dataValida, descreverProposta, horaValida, type Proposta, validarProposta } from '../src/captura.ts';
 
 const HOJE = '2026-12-08';
 const base: Proposta = { tipo: 'tarefa', titulo: 'Pagar IPVA', data: '2026-12-11', hora: null, esforco: 'P', recorrencia: null };
@@ -67,18 +67,5 @@ describe('descreverProposta', () => {
     expect(descreverProposta({ ...base, tipo: 'ideia', titulo: 'Vídeo sobre RAG em Java' }, HOJE)).toBe(
       'Guardar a ideia “Vídeo sobre RAG em Java”?',
     );
-  });
-});
-
-describe('propostaSimples', () => {
-  it('vira tarefa para hoje com o texto inteiro', () => {
-    expect(propostaSimples('  comprar   pão ', HOJE)).toEqual({
-      tipo: 'tarefa',
-      titulo: 'comprar pão',
-      data: HOJE,
-      hora: null,
-      esforco: 'M',
-      recorrencia: null,
-    });
   });
 });

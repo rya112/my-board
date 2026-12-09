@@ -72,18 +72,6 @@ export function validarProposta(p: Proposta): { ok: true; proposta: Proposta } |
   return { ok: true, proposta: p.tipo === 'ideia' ? { ...base, data: null, hora: null, recorrencia: null } : base };
 }
 
-/** Sem IA: a mensagem inteira vira uma tarefa para o dia. */
-export function propostaSimples(texto: string, hoje: string): Proposta {
-  return {
-    tipo: 'tarefa',
-    titulo: texto.trim().replace(/\s+/g, ' ').slice(0, MAX_TITULO),
-    data: hoje,
-    hora: null,
-    esforco: 'M',
-    recorrencia: null,
-  };
-}
-
 const NOMES_DIAS: Record<DiaSemana, string> = {
   dom: 'domingo',
   seg: 'segunda',
