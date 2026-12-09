@@ -254,8 +254,11 @@ js "(() => {
   const e = document.getElementById('captura-texto');
   e.value = 'pagar IPVA sexta';
   e.dispatchEvent(new Event('input', { bubbles: true }));
-  document.querySelector('form.nova').requestSubmit();
-  return 'ok';
+  // Depois de a tela atualizar com o texto, como um toque em Anotar.
+  return new Promise((pronto) => setTimeout(() => {
+    document.querySelector('form.nova').requestSubmit();
+    pronto('ok');
+  }, 300));
 })()" >/dev/null || falhar "Não deu para anotar com a IA."
 esperar 'A Anthropic recusou a chave' || falhar "A captura não avisou que a IA recusou a chave."
 grep -q 'Criar a tarefa' emulador/texto.txt || esperar 'Criar a tarefa' || falhar "A captura não caiu nas regras do aparelho."
