@@ -22,6 +22,13 @@
       "when": 1796728197836,
       "tag": "0002_capturas-e-ideias",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796728016360,
+      "tag": "0003_avisos-enviados",
+      "breakpoints": true
     }
   ]
 }

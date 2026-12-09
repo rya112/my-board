@@ -23,6 +23,7 @@ describe.skipIf(SEM_BANCO)('banco (Postgres)', () => {
     const tabelas = await banco.sql<{ table_name: string }[]>`
       select table_name from information_schema.tables where table_schema = 'core' order by table_name`;
     expect(tabelas.map((t) => t.table_name)).toEqual([
+      'avisos_enviados',
       'capturas',
       'conclusoes',
       'configuracoes',

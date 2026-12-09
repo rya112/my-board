@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dadosBotao, escapar, lerDadosBotao, MAX_BOTOES, telaDoDia } from '../src/bot/mensagens.ts';
+import { dadosBotao, escapar, lerDadosBotao, MAX_BOTOES, MAX_LINHAS_MANHA, marcacao, telaDoDia, telaManha } from '../src/bot/mensagens.ts';
 import type { TarefaResumo } from '../src/tarefas/repositorio.ts';
 
 const HOJE = '2026-12-08';
@@ -38,6 +38,14 @@ describe('telaDoDia', () => {
     expect(tela.texto).toContain('+3 sem botão');
   });
 
+  it('check-in da noite: Feito, amanhã e remover; vazio comemora', () => {
+    const tela = telaDoDia({ tarefas: [tarefa(1)], semPrazo: 0 }, HOJE, 'n');
+    expect(tela.texto).toContain('🌙 Check-in da noite · ter 08/12');
+    expect(tela.texto).toContain('Ficou em aberto');
+    expect(tela.teclado[0]?.map((b) => b.texto)).toEqual(['✅ Tarefa 1', '⏭ amanhã', '🗑']);
+    expect(telaDoDia({ tarefas: [], semPrazo: 0 }, HOJE, 'n').texto).toContain('Tudo resolvido por hoje');
+  });
+
   it('escapa HTML dos títulos', () => {
     const tela = telaDoDia({ tarefas: [{ ...tarefa(1), titulo: '<b>x</b> & y' }], semPrazo: 0 }, HOJE, 'h');
     expect(tela.texto).toContain('&lt;b&gt;x&lt;/b&gt; &amp; y');
@@ -52,11 +60,42 @@ describe('dados dos botões', () => {
     expect(lerDadosBotao(dados)).toEqual({ acao: 'f', modo: 'h', id });
   });
 
+  it('remover e o modo da noite', () => {
+    const id = tarefa(1).id;
+    expect(lerDadosBotao(dadosBotao('r', 'n', id))).toEqual({ acao: 'r', modo: 'n', id });
+  });
+
   it('recusa dados estranhos', () => {
-    for (const d of ['', 'x|h|1', 'f|z|1', 'f|h|', 'f|h|1|2']) expect(lerDadosBotao(d)).toBeNull();
+    for (const d of ['', 'x|h|1', 'f|z|1', 'f|h|', 'f|h|1|2', 'c|s|1']) expect(lerDadosBotao(d)).toBeNull();
   });
 
   it('escapar', () => {
     expect(escapar('a<b>&c')).toBe('a&lt;b&gt;&amp;c');
+  });
+});
+
+describe('telaManha', () => {
+  it('cabe em 10 linhas: até 5 tarefas, o resto aponta para o /hoje; atrasadas contadas', () => {
+    const tarefas = [tarefa(0, '2026-12-05'), ...Array.from({ length: 8 }, (_, i) => tarefa(i + 1))];
+    const tela = telaManha({ tarefas, semPrazo: 3 }, HOJE);
+    const linhas = tela.texto.split('\n');
+    expect(linhas[0]).toBe('<b>☀️ Bom dia · ter 08/12</b>');
+    expect(linhas[2]).toBe('9 para hoje, 1 atrasada:');
+    expect(linhas.filter((l) => l.startsWith('• '))).toHaveLength(MAX_LINHAS_MANHA);
+    expect(tela.texto).toContain('+4 no /hoje');
+    expect(tela.texto).toContain('Sem prazo: 3');
+    expect(linhas.length).toBeLessThanOrEqual(10);
+    expect(tela.teclado).toEqual([]);
+  });
+
+  it('dia livre', () => {
+    expect(telaManha({ tarefas: [], semPrazo: 0 }, HOJE).texto).toBe('<b>☀️ Bom dia · ter 08/12</b>\n\nNada vence hoje. ✨');
+  });
+
+  it('botão do Mini App quando há endereço', () => {
+    const tela = telaManha({ tarefas: [], semPrazo: 0 }, HOJE, 'https://exemplo.ts.net/app');
+    expect(marcacao(tela)).toEqual({
+      inline_keyboard: [[{ text: '📋 Abrir o My Board', web_app: { url: 'https://exemplo.ts.net/app' } }]],
+    });
   });
 });

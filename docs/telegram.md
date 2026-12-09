@@ -1,6 +1,6 @@
 # Bot do Telegram
 
-O bot mostra as tarefas do dia e deixa concluir, adiar e criar tarefas pelo celular, inclusive escrevendo livremente. Ele roda dentro do app e busca as mensagens no Telegram (*long polling*): nenhuma porta é aberta e nenhum webhook é necessário.
+O bot mostra as tarefas do dia, deixa concluir, adiar e criar tarefas pelo celular (inclusive escrevendo livremente) e manda um resumo de manhã e um check-in à noite. Ele roda dentro do app e busca as mensagens no Telegram (*long polling*): nenhuma porta é aberta e nenhum webhook é necessário.
 
 | Comando | O que faz |
 | --- | --- |
@@ -30,6 +30,28 @@ A lista de comandos aparece no menu do Telegram sozinha: o app a registra ao sub
 
    Vários chats, separados por vírgula. Com o token definido e a lista vazia, o app se recusa a subir.
 5. `docker compose up -d` e mande `/ajuda` para o bot.
+
+## Avisos da manhã e da noite
+
+Sem precisar pedir, o bot manda para cada chat autorizado:
+
+- **07:00, resumo da manhã:** o que vence até hoje (atrasadas primeiro), em até 10 linhas. Com `MYBOARD_MINIAPP_URL` definido, traz o botão **📋 Abrir o My Board**. Eventos da Agenda (#11) e a missão da semana (#17) entram aqui quando existirem.
+- **21:30, check-in da noite:** o que ficou aberto, com os botões **✅ feito**, **⏭ amanhã** e **🗑 remover**. Remover tira a tarefa das listas sem apagá-la do banco.
+
+Horários, liga/desliga e férias ficam no `config/rotina.yaml` (copie de `config/rotina.example.yaml`):
+
+```yaml
+avisos:
+  resumo_manha: "07:00"   # false desliga
+  checkin_noite: "21:30"
+ferias:
+  - de: 2026-12-24
+    ate: 2027-01-03
+```
+
+Depois de mudar o arquivo: `docker compose restart app`. Arquivo inválido impede o app de subir, e o log lista o que corrigir.
+
+Cada aviso sai uma vez por dia e por chat, mesmo que o app reinicie. Se o app estiver fora do ar no horário, o aviso ainda sai se ele voltar em até 2 horas; depois disso, o daquele dia é pulado. Se o Telegram falhar, o app tenta de novo a cada 30 segundos dentro dessa janela.
 
 ## Captura por texto livre
 

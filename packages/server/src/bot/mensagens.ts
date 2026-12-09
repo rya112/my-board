@@ -1,13 +1,15 @@
 import { descreverProposta, diaCurto, type Proposta } from '@my-board/core';
+import type { InlineKeyboardButton, InlineKeyboardMarkup } from 'grammy/types';
 import type { Dia, TarefaResumo } from '../tarefas/repositorio.ts';
 
-/** Qual lista está na tela: hoje (concluir e adiar), só concluir ou só adiar. */
-export type Modo = 'h' | 'f' | 'a';
+/** Qual lista está na tela: hoje (concluir e adiar), só concluir, só adiar ou o check-in da noite. */
+export type Modo = 'h' | 'f' | 'a' | 'n';
 
-export interface Botao {
-  readonly texto: string;
-  readonly dados: string;
-}
+/** Ação de um botão de tarefa: concluir, adiar para amanhã ou remover. */
+export type AcaoTarefa = 'f' | 'a' | 'r';
+
+/** Botão com dados (volta para o bot) ou que abre o Mini App. */
+export type Botao = { readonly texto: string; readonly dados: string } | { readonly texto: string; readonly webApp: string };
 
 export interface Tela {
   readonly texto: string;
@@ -17,6 +19,9 @@ export interface Tela {
 /** Máximo de tarefas com botão; o Telegram fica ilegível com teclados muito longos. */
 export const MAX_BOTOES = 10;
 
+/** O resumo da manhã cabe em 10 linhas (pedido da #8): no máximo estas tarefas listadas. */
+export const MAX_LINHAS_MANHA = 5;
+
 export function escapar(texto: string): string {
   return texto.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
@@ -25,19 +30,33 @@ function encurtar(texto: string, max: number): string {
   return texto.length <= max ? texto : `${texto.slice(0, max - 1)}…`;
 }
 
-const TITULOS: Record<Modo, string> = { h: 'Hoje', f: 'Marcar como feita', a: 'Adiar para amanhã' };
+/** O teclado no formato da API do Telegram (vazio remove os botões ao editar). */
+export function marcacao(tela: Tela): InlineKeyboardMarkup {
+  return {
+    inline_keyboard: tela.teclado.map((linha) =>
+      linha.map(
+        (b): InlineKeyboardButton =>
+          'webApp' in b ? { text: b.texto, web_app: { url: b.webApp } } : { text: b.texto, callback_data: b.dados },
+      ),
+    ),
+  };
+}
+
+const TITULOS: Record<Modo, string> = { h: 'Hoje', f: 'Marcar como feita', a: 'Adiar para amanhã', n: '🌙 Check-in da noite' };
+
+const MODOS: readonly string[] = ['h', 'f', 'a', 'n'] satisfies Modo[];
+const ACOES: readonly string[] = ['f', 'a', 'r'] satisfies AcaoTarefa[];
 
 /** Dados do botão: ação|modo|id. Cabe nos 64 bytes que o Telegram permite. */
-export function dadosBotao(acao: 'f' | 'a', modo: Modo, id: string): string {
+export function dadosBotao(acao: AcaoTarefa, modo: Modo, id: string): string {
   return `${acao}|${modo}|${id}`;
 }
 
-export function lerDadosBotao(dados: string): { acao: 'f' | 'a'; modo: Modo; id: string } | null {
+export function lerDadosBotao(dados: string): { acao: AcaoTarefa; modo: Modo; id: string } | null {
   const [acao, modo, id, ...resto] = dados.split('|');
-  if (resto.length > 0 || !id) return null;
-  if (acao !== 'f' && acao !== 'a') return null;
-  if (modo !== 'h' && modo !== 'f' && modo !== 'a') return null;
-  return { acao, modo, id };
+  if (resto.length > 0 || !id || !acao || !modo) return null;
+  if (!ACOES.includes(acao) || !MODOS.includes(modo)) return null;
+  return { acao: acao as AcaoTarefa, modo: modo as Modo, id };
 }
 
 function linha(tarefa: TarefaResumo, hoje: string): string {
@@ -45,31 +64,73 @@ function linha(tarefa: TarefaResumo, hoje: string): string {
   return `• ${escapar(tarefa.titulo)}${atraso}`;
 }
 
+function botoesDaTarefa(t: TarefaResumo, modo: Modo): Botao[] {
+  const nome = encurtar(t.titulo, 28);
+  switch (modo) {
+    case 'f':
+      return [{ texto: `✅ ${nome}`, dados: dadosBotao('f', modo, t.id) }];
+    case 'a':
+      return [{ texto: `⏭ ${nome}`, dados: dadosBotao('a', modo, t.id) }];
+    case 'h':
+      return [
+        { texto: `✅ ${nome}`, dados: dadosBotao('f', modo, t.id) },
+        { texto: '⏭ amanhã', dados: dadosBotao('a', modo, t.id) },
+      ];
+    case 'n':
+      return [
+        { texto: `✅ ${encurtar(t.titulo, 22)}`, dados: dadosBotao('f', modo, t.id) },
+        { texto: '⏭ amanhã', dados: dadosBotao('a', modo, t.id) },
+        { texto: '🗑', dados: dadosBotao('r', modo, t.id) },
+      ];
+  }
+}
+
 export function telaDoDia(dia: Dia, hoje: string, modo: Modo): Tela {
   const cabecalho = `<b>${TITULOS[modo]} · ${diaCurto(hoje)}</b>`;
   const rodape = dia.semPrazo > 0 ? `\n\n<i>Sem prazo: ${dia.semPrazo}</i>` : '';
 
   if (dia.tarefas.length === 0) {
-    return { texto: `${cabecalho}\n\nNada pendente para hoje. ✨${rodape}`, teclado: [] };
+    const vazio = modo === 'n' ? 'Tudo resolvido por hoje. 🎉' : 'Nada pendente para hoje. ✨';
+    return { texto: `${cabecalho}\n\n${vazio}${rodape}`, teclado: [] };
   }
 
   const atrasadas = dia.tarefas.filter((t) => t.prazo !== null && t.prazo < hoje);
   const deHoje = dia.tarefas.filter((t) => t.prazo === hoje);
   const blocos: string[] = [];
+  if (modo === 'n') blocos.push('Ficou em aberto. Feito, amanhã ou remover?');
   if (atrasadas.length > 0) blocos.push(`⚠️ <b>Atrasadas</b>\n${atrasadas.map((t) => linha(t, hoje)).join('\n')}`);
   if (deHoje.length > 0) blocos.push(`📌 <b>Hoje</b>\n${deHoje.map((t) => linha(t, hoje)).join('\n')}`);
 
-  const comBotao = dia.tarefas.slice(0, MAX_BOTOES);
-  const teclado = comBotao.map((t) => {
-    const nome = encurtar(t.titulo, 28);
-    const linhaBotoes: Botao[] = [];
-    if (modo !== 'a') linhaBotoes.push({ texto: `✅ ${nome}`, dados: dadosBotao('f', modo, t.id) });
-    if (modo !== 'f') linhaBotoes.push({ texto: modo === 'a' ? `⏭ ${nome}` : '⏭ amanhã', dados: dadosBotao('a', modo, t.id) });
-    return linhaBotoes;
-  });
+  const teclado = dia.tarefas.slice(0, MAX_BOTOES).map((t) => botoesDaTarefa(t, modo));
   const mais = dia.tarefas.length > MAX_BOTOES ? `\n\n<i>+${dia.tarefas.length - MAX_BOTOES} sem botão</i>` : '';
 
   return { texto: `${cabecalho}\n\n${blocos.join('\n\n')}${mais}${rodape}`, teclado };
+}
+
+/**
+ * Resumo da manhã: até 10 linhas, só para ler. Concluir e adiar ficam no /hoje
+ * e no Mini App. Eventos da Agenda (#11) e a missão da semana (#17) entram quando existirem.
+ */
+export function telaManha(dia: Dia, hoje: string, miniAppUrl?: string): Tela {
+  const linhas = [`<b>☀️ Bom dia · ${diaCurto(hoje)}</b>`, ''];
+  if (dia.tarefas.length === 0) {
+    linhas.push('Nada vence hoje. ✨');
+  } else {
+    const atrasadas = dia.tarefas.filter((t) => t.prazo !== null && t.prazo < hoje).length;
+    linhas.push(
+      atrasadas > 0
+        ? `${dia.tarefas.length} para hoje, ${atrasadas} atrasada${atrasadas > 1 ? 's' : ''}:`
+        : `${dia.tarefas.length} para hoje:`,
+    );
+    linhas.push(...dia.tarefas.slice(0, MAX_LINHAS_MANHA).map((t) => linha(t, hoje)));
+    const resto = dia.tarefas.length - MAX_LINHAS_MANHA;
+    if (resto > 0) linhas.push(`<i>+${resto} no /hoje</i>`);
+  }
+  if (dia.semPrazo > 0) linhas.push(`<i>Sem prazo: ${dia.semPrazo}</i>`);
+  return {
+    texto: linhas.join('\n'),
+    teclado: miniAppUrl ? [[{ texto: '📋 Abrir o My Board', webApp: miniAppUrl }]] : [],
+  };
 }
 
 export const AJUDA = [

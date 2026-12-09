@@ -72,7 +72,7 @@ jobs:
           test "$(docker compose port app 8080)" = '127.0.0.1:8090'
           test "$(docker compose exec -T app id -u)" = 1000
           if docker compose exec -T app touch /app/gravavel; then echo "sistema de arquivos gravável"; exit 1; fi
-          test "$(docker compose exec -T postgres psql -U myboard -d myboard -tAc "select count(*) from information_schema.tables where table_schema='core'")" = 7
+          test "$(docker compose exec -T postgres psql -U myboard -d myboard -tAc "select count(*) from information_schema.tables where table_schema='core'")" = 8
           docker compose logs --no-color migrate | grep -q 'Migrações aplicadas.'
       - name: backup e restauração
         run: |

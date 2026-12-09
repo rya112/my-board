@@ -32,4 +32,4 @@ export {
   type TipoCaptura,
   validarProposta,
 } from './captura.ts';
-export { diaCurto, diaNoFuso, FUSO_PADRAO, somarDias } from './datas.ts';
+export { diaCurto, diaNoFuso, FUSO_PADRAO, horaNoFuso, minutosDoDia, somarDias } from './datas.ts';

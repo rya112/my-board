@@ -49,8 +49,21 @@ describe.skipIf(SEM_BANCO)('repositório de tarefas (Postgres)', () => {
     expect(await repo.adiar(t.id, '2030-03-05')).toBeNull();
   });
 
+  it('remover tira a tarefa das listas, sem apagar a linha nem registrar conclusão', async () => {
+    const t = await repo.criar({ titulo: titulo('remover'), prazo: '2030-04-01', origem: 'teste' });
+    expect(await repo.remover(t.id)).toMatchObject({ id: t.id });
+    expect(await repo.remover(t.id)).toBeNull();
+    expect(await repo.concluir(t.id)).toBeNull();
+    expect((await repo.doDia('2030-04-01')).tarefas.some((x) => x.id === t.id)).toBe(false);
+
+    const [linha] = await teste.banco.sql`select estado from core.tarefas where id = ${t.id}`;
+    expect(linha).toEqual({ estado: 'removida' });
+    expect(await teste.banco.sql`select 1 from core.conclusoes where tarefa_id = ${t.id}`).toHaveLength(0);
+  });
+
   it('id inválido não chega ao banco', async () => {
     expect(await repo.concluir('nao-e-uuid')).toBeNull();
     expect(await repo.adiar('nao-e-uuid', '2030-01-01')).toBeNull();
+    expect(await repo.remover('nao-e-uuid')).toBeNull();
   });
 });
