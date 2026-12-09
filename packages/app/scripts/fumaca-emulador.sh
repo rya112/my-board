@@ -160,6 +160,7 @@ marcar='(() => {
   const e = document.getElementById("aviso-noite");
   e.value = h;
   e.dispatchEvent(new Event("input", { bubbles: true }));
+  document.querySelector(".config-avisos button[type=submit]").scrollIntoView({ block: "center" });
   return h;
 })()'
 hora=$(js "$marcar") || falhar "Não deu para mudar o horário do check-in."
