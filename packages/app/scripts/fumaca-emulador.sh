@@ -30,7 +30,7 @@ esperar() {
 # Toca no centro do primeiro elemento cujo nó contém o texto.
 tocar() {
   local alvo="$1" limites
-  limites=$(grep -o "<node[^>]*$alvo[^>]*>" emulador/tela.xml | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+  limites=$(grep -o "<node[^>]*${alvo}[^>]*>" emulador/tela.xml | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
   # shellcheck disable=SC2086
   set -- $limites
   [ "$#" -eq 4 ] || { echo "não achei na tela: $alvo"; return 1; }
