@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { criarRepositorioIdeias } from '../src/banco/ideias.ts';
 import { migrar } from '../src/banco/migracoes.ts';
 import { criarRepositorioTarefas } from '../src/banco/tarefas.ts';
 import { dadosDoRepositorio } from '../src/dados.ts';
@@ -16,7 +17,11 @@ async function novoRepo() {
   const { banco, db } = bancoEmMemoria();
   await migrar(banco);
   let n = 0;
-  return { repo: criarRepositorioTarefas(banco, relogio, () => `id-${++n}`), db };
+  return {
+    repo: criarRepositorioTarefas(banco, relogio, () => `id-${++n}`),
+    ideias: criarRepositorioIdeias(banco, relogio, () => `ideia-${++n}`),
+    db,
+  };
 }
 
 beforeEach(() => {
@@ -86,8 +91,8 @@ describe('repositório de tarefas', () => {
   });
 
   it('a tela Hoje sobre o banco: dia, feitas e erro ao mexer em tarefa que não está aberta', async () => {
-    const { repo } = await novoRepo();
-    const dados = dadosDoRepositorio(repo, () => dia);
+    const { repo, ideias } = await novoRepo();
+    const dados = dadosDoRepositorio({ tarefas: repo, ideias }, () => dia);
     const a = await repo.criar({ titulo: 'A', prazo: dia });
     const b = await repo.criar({ titulo: 'B', prazo: dia });
     await dados.concluir(a.id);
@@ -114,5 +119,30 @@ describe('repositório de tarefas', () => {
     // Concluir de novo depois de desfazer volta para as feitas.
     await repo.concluir(a.id);
     expect((await repo.feitasNoDia(dia)).map((t) => t.id)).toEqual([a.id]);
+  });
+
+  it('confirmar proposta: tarefa (hora no título, origem captura) ou ideia', async () => {
+    const { repo, ideias, db } = await novoRepo();
+    const dados = dadosDoRepositorio({ tarefas: repo, ideias }, () => dia);
+    await dados.confirmar({ tipo: 'tarefa', titulo: 'Dentista', data: '2026-12-15', hora: '09:00', esforco: 'M', recorrencia: null });
+    await dados.confirmar({ tipo: 'ideia', titulo: 'Vídeo sobre RAG', data: null, hora: null, esforco: 'M', recorrencia: null });
+    expect(db.prepare('select titulo, prazo, origem from tarefas').all()).toEqual([
+      { titulo: 'Dentista às 09:00', prazo: '2026-12-15', origem: 'captura' },
+    ]);
+    expect((await dados.ideias()).map((i) => i.texto)).toEqual(['Vídeo sobre RAG']);
+  });
+});
+
+describe('repositório de ideias', () => {
+  it('cria (texto limpo), lista as mais recentes primeiro e remove de vez', async () => {
+    const { ideias } = await novoRepo();
+    const a = await ideias.criar('  podcast   de finanças ');
+    const b = await ideias.criar('app de receitas', 'captura');
+    expect(a.texto).toBe('podcast de finanças');
+    expect((await ideias.listar()).map((i) => i.id)).toEqual([b.id, a.id]);
+    expect(await ideias.remover(a.id)).toBe(true);
+    expect(await ideias.remover(a.id)).toBe(false);
+    expect((await ideias.listar()).map((i) => i.id)).toEqual([b.id]);
+    await expect(ideias.criar('   ')).rejects.toThrow('vazia');
   });
 });

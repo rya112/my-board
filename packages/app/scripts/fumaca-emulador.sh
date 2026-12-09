@@ -60,21 +60,39 @@ abrir
 esperar 'Anote acima' || falhar "A tela Hoje (instalação nova) não apareceu."
 echo "Tela Hoje carregou com o banco do aparelho."
 
-# O primeiro campo de texto da tela é o da nova tarefa.
-tocar 'class="android.widget.EditText"' || falhar "Campo de nova tarefa não encontrado."
+# Captura: o primeiro campo de texto da tela; "Anotar" propõe, "Confirmar" grava.
+tocar 'class="android.widget.EditText"' || falhar "Campo de captura não encontrado."
 sleep 1
 adb shell input text "$tarefa"
 sleep 1
 despejar
-tocar 'text="Adicionar"' || falhar "Botão Adicionar não encontrado."
-esperar "$tarefa" || falhar "A tarefa criada não apareceu."
-echo "Tarefa criada pela tela."
+tocar 'text="Anotar"' || falhar "Botão Anotar não encontrado."
+esperar 'Criar a tarefa' || falhar "A proposta da captura não apareceu."
+tocar 'text="Confirmar"' || falhar "Botão Confirmar não encontrado."
+esperar 'Tarefa criada.' || falhar "A tarefa não foi criada."
+echo "Tarefa criada pela captura."
 
 adb shell am force-stop "$pacote"
 sleep 2
 abrir
 esperar "$tarefa" || falhar "A tarefa sumiu depois de fechar e abrir o app."
 echo "A tarefa continua lá depois de fechar e abrir o app."
+
+# Compartilhar texto de outro app (ACTION_SEND): com o app aberto e com o app fechado.
+compartilhar() {
+  adb shell "am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'ideia: $1' -n $pacote/.MainActivity" >/dev/null
+}
+compartilhar CompartilhadoQuente
+esperar 'Guardar a ideia.*CompartilhadoQuente' || falhar "Compartilhar com o app aberto não abriu a captura."
+tocar 'text="Confirmar"' || falhar "Botão Confirmar não encontrado."
+esperar 'Ideia guardada.' || falhar "A ideia compartilhada não foi guardada."
+echo "Compartilhar com o app aberto: proposta e ideia guardada."
+
+adb shell am force-stop "$pacote"
+sleep 2
+compartilhar CompartilhadoFrio
+esperar 'Guardar a ideia.*CompartilhadoFrio' || falhar "Compartilhar com o app fechado não abriu a captura."
+echo "Compartilhar com o app fechado: proposta aparece."
 
 adb exec-out screencap -p > emulador/hoje.png || true
 adb logcat -d > emulador/logcat.txt || true

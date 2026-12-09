@@ -11,11 +11,12 @@ export {
   horaValida,
   MAX_TITULO,
   type Proposta,
-  propostaSimples,
   type Recorrencia,
   TIPOS_CAPTURA,
   type TipoCaptura,
   validarProposta,
 } from './captura.ts';
 export { diaCurto, diaNoFuso, FUSO_PADRAO, horaNoFuso, minutosDoDia, somarDias } from './datas.ts';
+export type { Ideia, RepositorioIdeias } from './ideias.ts';
+export { propostaSimples } from './interpretar.ts';
 export type { NovaTarefa, RepositorioTarefas, TarefaResumo, TarefasDoDia } from './tarefas.ts';

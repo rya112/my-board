@@ -423,3 +423,83 @@ a.voltar {
 .tarefa.diagnostico p {
   margin: 4px 0 0;
 }
+
+/* Captura */
+.nova-linha #captura-texto {
+  flex: 1 1 12em;
+}
+
+.proposta {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--destaque) 50%, transparent);
+  border-radius: 12px;
+  background: var(--fundo-secao);
+}
+
+.proposta:focus {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+
+.proposta-texto {
+  margin: 0;
+}
+
+.proposta label {
+  color: var(--dica);
+  font-size: 13px;
+}
+
+.proposta input:not([type="radio"]) {
+  background: var(--fundo);
+}
+
+fieldset.tipo {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset.tipo label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  color: var(--texto);
+  font-size: inherit;
+}
+
+.radio {
+  width: 20px;
+  height: 20px;
+}
+
+.aviso-captura {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--dica);
+  font-size: 14px;
+}
+
+.aviso-captura:empty {
+  min-height: 0;
+}
+
+/* Ideias */
+.link-ideias {
+  align-self: flex-start;
+  margin-left: auto;
+  padding: 10px 4px;
+  color: var(--destaque);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ideia .titulo {
+  padding: 12px 6px;
+}

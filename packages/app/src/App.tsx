@@ -1,6 +1,7 @@
-import { somarDias } from '@my-board/core';
+import { type Proposta, somarDias } from '@my-board/core';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { type Acoes, Aviso, BarraDesfazer, Cabecalho, Feitas, NovaTarefa, Secao } from './componentes.tsx';
+import { Captura, type Compartilhado } from './Captura.tsx';
+import { type Acoes, Aviso, BarraDesfazer, Cabecalho, Feitas, Secao } from './componentes.tsx';
 import type { Dados } from './dados.ts';
 import { adiarLocal, concluirLocal, editarLocal, removerLocal, separar, vazio } from './estado.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
@@ -13,7 +14,7 @@ interface Desfazer {
   readonly id: string;
 }
 
-export function App({ dados }: { dados: Dados }) {
+export function App({ dados, compartilhado }: { dados: Dados; compartilhado?: Compartilhado | null }) {
   const [hoje, setHoje] = useState<Hoje | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null);
@@ -53,14 +54,14 @@ export function App({ dados }: { dados: Dados }) {
     }
   }
 
-  async function criar(titulo: string, prazo: string | null): Promise<boolean> {
+  async function confirmar(proposta: Proposta): Promise<boolean> {
     try {
-      await dados.criar({ titulo, prazo });
+      await dados.confirmar(proposta);
       setErro(null);
       await carregar();
       return true;
     } catch {
-      setErro('Não foi possível criar a tarefa.');
+      setErro(proposta.tipo === 'ideia' ? 'Não foi possível guardar a ideia.' : 'Não foi possível criar a tarefa.');
       return false;
     }
   }
@@ -114,7 +115,7 @@ export function App({ dados }: { dados: Dados }) {
   return (
     <main>
       <Cabecalho hoje={hoje} />
-      <NovaTarefa dia={hoje.dia} criar={criar} />
+      <Captura dia={hoje.dia} confirmar={confirmar} compartilhado={compartilhado} />
       {erro && (
         <p class="erro" role="alert">
           {erro}
