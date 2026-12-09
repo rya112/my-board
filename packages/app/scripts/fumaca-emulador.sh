@@ -239,8 +239,10 @@ js "(() => {
   const e = document.getElementById('ia-chave');
   e.value = '$chave_teste';
   e.dispatchEvent(new Event('input', { bubbles: true }));
+  [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Ligar IA').scrollIntoView({ block: 'center' });
   return 'ok';
 })()" >/dev/null || falhar "Não deu para colar a chave de teste."
+sleep 1
 tocar 'text="Ligar IA"' || falhar "Botão Ligar IA não encontrado."
 esperar 'Desligar IA' || falhar "A IA não ligou."
 preferencias=$(adb shell run-as "$pacote" cat shared_prefs/ia.xml | tr -d '\r')
