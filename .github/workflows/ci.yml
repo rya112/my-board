@@ -60,18 +60,45 @@ jobs:
           # Aparece no rodapé do app, para saber qual APK está instalado.
           MYBOARD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           MYBOARD_PR: ${{ github.event.pull_request.number }}
+      # Chave de depuração fixa (scripts/criar-chave-de-depuracao.sh): o APK de um PR instala
+      # por cima do anterior. Sem o segredo (Dependabot, forks), o Gradle gera uma chave nova.
+      - name: chave de depuração fixa
+        env:
+          MYBOARD_DEBUG_KEYSTORE_B64: ${{ secrets.MYBOARD_DEBUG_KEYSTORE_B64 }}
+        run: |
+          set -eu
+          if [ -z "$MYBOARD_DEBUG_KEYSTORE_B64" ]; then
+            echo "::warning::Sem MYBOARD_DEBUG_KEYSTORE_B64: este APK não instala por cima de outro APK de teste."
+            exit 0
+          fi
+          mkdir -p "$HOME/.android"
+          base64 -d <<<"$MYBOARD_DEBUG_KEYSTORE_B64" > "$HOME/.android/debug.keystore"
       - name: APK de depuração
         working-directory: packages/app/android
         run: ./gradlew assembleDebug --no-daemon
       - name: manifesto do APK (sem internet, sem biometria, sem backup na nuvem)
+        run: ./packages/app/scripts/conferir-apk.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk
+      # O mesmo build do workflow de release, assinado com uma chave descartável.
+      - name: APK de release com chave descartável
+        working-directory: packages/app/android
+        run: ./gradlew assembleRelease --no-daemon
+      - name: assina e confere o APK de release
         run: |
           set -eu
-          apk=packages/app/android/app/build/outputs/apk/debug/app-debug.apk
-          aapt2="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name aapt2 | sort -V | tail -1)"
-          "$aapt2" dump permissions "$apk" | tee permissoes.txt
-          if grep -qE 'android.permission.(INTERNET|USE_BIOMETRIC|USE_FINGERPRINT)' permissoes.txt; then echo "o APK pede permissão que não deveria"; exit 1; fi
-          "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > manifesto.txt
-          grep -A1 'allowBackup' manifesto.txt | grep -q '=false'
+          export MYBOARD_KEYSTORE_SENHA="$(openssl rand -hex 16)"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/descartavel.p12" -storetype PKCS12 \
+            -storepass:env MYBOARD_KEYSTORE_SENHA -alias myboard -keyalg RSA -keysize 2048 \
+            -validity 1 -dname 'CN=descartavel'
+          digital="$(./packages/app/scripts/assinar-apk.sh \
+            packages/app/android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            "$RUNNER_TEMP/descartavel.p12" "$RUNNER_TEMP/app-release.apk")"
+          # A mesma comparação do release.yml, com a impressão digital vista pelo keytool.
+          esperada="$(keytool -list -v -keystore "$RUNNER_TEMP/descartavel.p12" -storetype PKCS12 \
+            -storepass:env MYBOARD_KEYSTORE_SENHA -alias myboard |
+            sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')"
+          echo "certificado: $digital"
+          [ "$digital" = "$esperada" ] || { echo "apksigner ($digital) e keytool ($esperada) não batem"; exit 1; }
+          ./packages/app/scripts/conferir-apk.sh "$RUNNER_TEMP/app-release.apk" release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: my-board-debug-apk
@@ -91,7 +118,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./packages/app/scripts/fumaca-emulador.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk
+          script: ./packages/app/scripts/fumaca-emulador.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk ${{ runner.temp }}/app-release.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
