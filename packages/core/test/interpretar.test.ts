@@ -62,6 +62,18 @@ describe('propostaSimples: tarefa', () => {
     expect(p('amanhã')).toMatchObject({ titulo: 'Amanhã', data: '2026-12-10' });
   });
 
+  it('arruma as pontas do título: pontuação e "e" soltos saem, o ponto final fica', () => {
+    expect(p('amanhã, - lavar o carro e')).toMatchObject({ titulo: 'Lavar o carro', data: '2026-12-10' });
+    expect(p('ligar para o Dr. amanhã')).toMatchObject({ titulo: 'Ligar para o Dr.' });
+  });
+
+  it('texto longo cheio de espaços não trava (sem regex de tempo quadrático)', () => {
+    const texto = `a${' 	'.repeat(5000)}b${'	, '.repeat(5000)}`;
+    const inicio = performance.now();
+    expect(p(texto).titulo).toBe('A b');
+    expect(performance.now() - inicio).toBeLessThan(200);
+  });
+
   it('palavras parecidas não enganam', () => {
     expect(p('hojeriza de segundas intenções')).toMatchObject({ titulo: 'Hojeriza de segundas intenções', data: HOJE });
     expect(p('fazer as compras')).toMatchObject({ titulo: 'Fazer as compras', hora: null });

@@ -87,7 +87,7 @@ export function Captura({
         }}
       >
         <label class="oculto" for="captura-texto">
-          Anotar
+          O que anotar
         </label>
         <div class="nova-linha">
           <input

@@ -106,12 +106,23 @@ function semTrecho(texto: string, m: RegExpExecArray): string {
   return `${texto.slice(0, m.index)} ${texto.slice(m.index + m[0].length)}`;
 }
 
-/** Tira sobras nas pontas (vírgula, "e", "-") e põe a primeira letra em maiúscula. */
+/** Pontuação que sobra nas pontas depois de tirar a data ("lavar o carro:", ", pagar"). */
+const SOBRAS_INICIO = new Set([' ', ',', ';', ':', '.', '-', '–']);
+/** No fim, o ponto fica ("Ligar para o Dr."). */
+const SOBRAS_FIM = new Set([' ', ',', ';', ':', '-', '–']);
+
+/**
+ * Tira sobras nas pontas (pontuação, um "e" solto no fim) e põe a primeira letra em maiúscula.
+ * Com laços em vez de regex: `[…]+$` numa regex pode levar tempo quadrático em texto longo (ReDoS).
+ */
 function arrumarTitulo(texto: string): string {
-  const t = limpar(texto)
-    .replace(/^[\s,;:.\-–]+|[\s,;:\-–]+$/gu, '')
-    .replace(/\s+(?:e|,)$/iu, '')
-    .trim();
+  let t = limpar(texto);
+  let inicio = 0;
+  let fim = t.length;
+  while (inicio < fim && SOBRAS_INICIO.has(t.charAt(inicio))) inicio++;
+  while (fim > inicio && SOBRAS_FIM.has(t.charAt(fim - 1))) fim--;
+  t = t.slice(inicio, fim);
+  if (t.toLowerCase().endsWith(' e')) t = t.slice(0, -2).trimEnd();
   return t.charAt(0).toLocaleUpperCase('pt-BR') + t.slice(1);
 }
 
