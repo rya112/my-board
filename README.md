@@ -38,7 +38,7 @@ cp .env.example .env          # preencha POSTGRES_PASSWORD
 docker compose up -d --build
 ```
 
-Detalhes, backup e restauração em [docs/operacao.md](docs/operacao.md); o bot do Telegram em [docs/telegram.md](docs/telegram.md).
+Detalhes, backup e restauração em [docs/operacao.md](docs/operacao.md); o bot do Telegram em [docs/telegram.md](docs/telegram.md); o Mini App em [docs/miniapp.md](docs/miniapp.md).
 
 ## Licença
 

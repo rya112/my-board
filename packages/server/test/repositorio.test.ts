@@ -1,3 +1,4 @@
+import { diaNoFuso } from '@my-board/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { criarRepositorioTarefas, type RepositorioTarefas } from '../src/tarefas/repositorio.ts';
 import { type BancoDeTeste, criarBancoDeTeste, SEM_BANCO } from './apoio/banco-teste.ts';
@@ -59,6 +60,35 @@ describe.skipIf(SEM_BANCO)('repositório de tarefas (Postgres)', () => {
     const [linha] = await teste.banco.sql`select estado from core.tarefas where id = ${t.id}`;
     expect(linha).toEqual({ estado: 'removida' });
     expect(await teste.banco.sql`select 1 from core.conclusoes where tarefa_id = ${t.id}`).toHaveLength(0);
+  });
+
+  it('feitasNoDia usa o dia da conclusão no fuso, não em UTC', async () => {
+    const t = await repo.criar({ titulo: titulo('feita'), prazo: '2030-05-01', origem: 'teste' });
+    await repo.concluir(t.id);
+    // A conclusão foi agora: está no "hoje" de São Paulo, e conta uma vez só.
+    const hojeSp = diaNoFuso(new Date(), 'America/Sao_Paulo');
+    const feitas = await repo.feitasNoDia(hojeSp, 'America/Sao_Paulo');
+    expect(feitas.filter((x) => x.id === t.id)).toEqual([{ id: t.id, titulo: titulo('feita'), esforco: 'M', prazo: '2030-05-01' }]);
+    expect((await repo.feitasNoDia('2030-05-01', 'America/Sao_Paulo')).some((x) => x.id === t.id)).toBe(false);
+
+    // Às 23:30 de São Paulo já é o dia seguinte em UTC: o dia certo é o de São Paulo.
+    const outra = await repo.criar({ titulo: titulo('tarde'), prazo: null, origem: 'teste' });
+    await teste.banco.sql`update core.tarefas set estado = 'concluida' where id = ${outra.id}`;
+    await teste.banco.sql`insert into core.conclusoes (tarefa_id, registrada_em) values (${outra.id}, '2030-06-10T02:30:00Z')`;
+    expect((await repo.feitasNoDia('2030-06-09', 'America/Sao_Paulo')).map((x) => x.id)).toContain(outra.id);
+    expect((await repo.feitasNoDia('2030-06-10', 'America/Sao_Paulo')).map((x) => x.id)).not.toContain(outra.id);
+  });
+
+  it('editar muda título e prazo só de tarefa aberta', async () => {
+    const t = await repo.criar({ titulo: titulo('editar'), prazo: '2030-07-01', origem: 'teste' });
+    expect(await repo.editar(t.id, { titulo: `  ${titulo('editada')}  ` })).toMatchObject({
+      titulo: titulo('editada'),
+      prazo: '2030-07-01',
+    });
+    expect(await repo.editar(t.id, { prazo: null })).toMatchObject({ prazo: null });
+    expect(await repo.editar(t.id, {})).toBeNull();
+    await repo.concluir(t.id);
+    expect(await repo.editar(t.id, { titulo: 'x' })).toBeNull();
   });
 
   it('id inválido não chega ao banco', async () => {

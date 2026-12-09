@@ -6,7 +6,8 @@ import { criarBot } from '../src/bot/bot.ts';
 import { FalhaIa, type Interpretador } from '../src/captura/interpretador.ts';
 import { type RepositorioCapturas, VALIDADE_CAPTURA_MS } from '../src/captura/repositorio.ts';
 import { criarServicoCaptura } from '../src/captura/servico.ts';
-import type { RepositorioTarefas, TarefaResumo } from '../src/tarefas/repositorio.ts';
+import type { RepositorioTarefas } from '../src/tarefas/repositorio.ts';
+import { repositorioEmMemoria } from './apoio/tarefas-memoria.ts';
 
 /** Bot de ponta a ponta sem rede: as chamadas à API do Telegram são capturadas aqui. */
 
@@ -24,51 +25,6 @@ const BOT_INFO = {
   can_read_all_group_messages: false,
   supports_inline_queries: false,
 } as BotFullInfo;
-
-function repositorioEmMemoria() {
-  type Linha = { -readonly [K in keyof TarefaResumo]: TarefaResumo[K] } & { estado: 'aberta' | 'concluida' | 'removida' };
-  const tarefas = new Map<string, Linha>();
-  let n = 0;
-  const repo: RepositorioTarefas = {
-    async doDia(dia) {
-      const abertas = [...tarefas.values()].filter((t) => t.estado === 'aberta');
-      return {
-        tarefas: abertas.filter((t) => t.prazo !== null && t.prazo <= dia).sort((a, b) => (a.prazo ?? '').localeCompare(b.prazo ?? '')),
-        semPrazo: abertas.filter((t) => t.prazo === null).length,
-      };
-    },
-    async criar({ titulo, prazo }) {
-      const t = {
-        id: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
-        titulo,
-        esforco: 'M' as const,
-        prazo,
-        estado: 'aberta' as const,
-      };
-      tarefas.set(t.id, t);
-      return t;
-    },
-    async concluir(id) {
-      const t = tarefas.get(id);
-      if (t?.estado !== 'aberta') return null;
-      t.estado = 'concluida';
-      return t;
-    },
-    async adiar(id, novoPrazo) {
-      const t = tarefas.get(id);
-      if (t?.estado !== 'aberta') return null;
-      t.prazo = novoPrazo;
-      return t;
-    },
-    async remover(id) {
-      const t = tarefas.get(id);
-      if (t?.estado !== 'aberta') return null;
-      t.estado = 'removida';
-      return t;
-    },
-  };
-  return { repo, tarefas };
-}
 
 /** Capturas em memória: a mesma regra do repositório real (dono, estado, validade de 1 h). */
 function capturasEmMemoria(tarefas: RepositorioTarefas) {

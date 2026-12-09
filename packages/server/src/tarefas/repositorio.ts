@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, lte } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { Banco } from '../db/cliente.ts';
 import { conclusoes, tarefas } from '../db/schema.ts';
 
@@ -26,6 +26,10 @@ export interface RepositorioTarefas {
   adiar(id: string, novoPrazo: string): Promise<TarefaResumo | null>;
   /** Tira uma tarefa aberta das listas (estado `removida`; a linha continua no banco). */
   remover(id: string): Promise<TarefaResumo | null>;
+  /** Concluídas no dia (no fuso dado), para o progresso do Mini App. */
+  feitasNoDia(dia: string, fuso: string): Promise<TarefaResumo[]>;
+  /** Muda título e/ou prazo de uma tarefa aberta. `null` se ela não existe ou já não está aberta. */
+  editar(id: string, mudancas: { titulo?: string; prazo?: string | null }): Promise<TarefaResumo | null>;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -75,6 +79,37 @@ export function criarRepositorioTarefas({ db }: Pick<Banco, 'db'>): RepositorioT
       const [tarefa] = await db
         .update(tarefas)
         .set({ prazo: novoPrazo })
+        .where(and(eq(tarefas.id, id), eq(tarefas.estado, 'aberta')))
+        .returning(resumo);
+      return tarefa ?? null;
+    },
+
+    async feitasNoDia(dia, fuso) {
+      // Sessão em UTC: o dia da conclusão é calculado no fuso do usuário.
+      return db
+        .selectDistinctOn([tarefas.id], resumo)
+        .from(conclusoes)
+        .innerJoin(tarefas, eq(tarefas.id, conclusoes.tarefaId))
+        .where(
+          and(
+            eq(conclusoes.tipo, 'concluida'),
+            eq(tarefas.estado, 'concluida'),
+            sql`(${conclusoes.registradaEm} at time zone ${fuso})::date = ${dia}::date`,
+          ),
+        )
+        .orderBy(tarefas.id);
+    },
+
+    async editar(id, { titulo, prazo }) {
+      if (!idValido(id)) return null;
+      const mudancas = {
+        ...(titulo !== undefined ? { titulo: titulo.trim() } : {}),
+        ...(prazo !== undefined ? { prazo } : {}),
+      };
+      if (Object.keys(mudancas).length === 0) return null;
+      const [tarefa] = await db
+        .update(tarefas)
+        .set(mudancas)
         .where(and(eq(tarefas.id, id), eq(tarefas.estado, 'aberta')))
         .returning(resumo);
       return tarefa ?? null;

@@ -83,7 +83,7 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       MYBOARD_IA_MODELO: ${MYBOARD_IA_MODELO:-}
       MYBOARD_IA_LIMITE_DIARIO: ${MYBOARD_IA_LIMITE_DIARIO:-}
-      # Botão "Abrir o My Board" no resumo da manhã (só https; veja #10).
+      # Mini App: botão de menu "Hoje" e botão do resumo da manhã (só https; docs/miniapp.md).
       MYBOARD_MINIAPP_URL: ${MYBOARD_MINIAPP_URL:-}
     volumes:
       # rotina.yaml: horários dos avisos e férias. Só leitura; sem o arquivo, valem os padrões.
