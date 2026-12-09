@@ -12,8 +12,10 @@ export interface TarefaResumo {
 export interface TarefasDoDia {
   /** Abertas com prazo até o dia, atrasadas primeiro. */
   readonly abertas: readonly TarefaResumo[];
-  /** Abertas sem prazo, só a contagem. */
-  readonly semPrazo: number;
+  /** Abertas sem prazo, das mais antigas para as mais novas. */
+  readonly semPrazo: readonly TarefaResumo[];
+  /** Abertas com prazo depois do dia, pela data. */
+  readonly proximas: readonly TarefaResumo[];
 }
 
 export interface NovaTarefa {
@@ -40,4 +42,9 @@ export interface RepositorioTarefas {
   editar(id: string, mudancas: { titulo?: string; prazo?: string | null }): Promise<TarefaResumo | null>;
   /** Tira a tarefa das listas (estado `removida`; a linha continua no banco). */
   remover(id: string): Promise<TarefaResumo | null>;
+  /**
+   * Desfaz uma conclusão (registrando `desfeita` no livro) ou uma remoção: a tarefa volta
+   * a ficar aberta. `null` se ela não existe ou já está aberta.
+   */
+  reabrir(id: string): Promise<TarefaResumo | null>;
 }

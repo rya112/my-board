@@ -50,7 +50,8 @@ body {
 main {
   max-width: 640px;
   margin: 0 auto;
-  padding: calc(16px + var(--margem-topo)) calc(16px + var(--margem-dir)) calc(24px + var(--margem-base)) calc(16px + var(--margem-esq));
+  /* Embaixo, espaço para a barra "Desfazer" não cobrir o fim da lista. */
+  padding: calc(16px + var(--margem-topo)) calc(16px + var(--margem-dir)) calc(88px + var(--margem-base)) calc(16px + var(--margem-esq));
 }
 
 main.aviso {
@@ -225,13 +226,22 @@ input {
 
 .botoes {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
+  margin-top: 4px;
 }
 
-.botoes button {
+/* Botões com texto: alvo de toque de 44px, que cresce com a fonte do sistema. */
+.principal,
+.secundario,
+.perigo {
+  min-height: 44px;
   padding: 10px 16px;
   border-radius: 8px;
+}
+
+.principal {
   background: var(--destaque);
   color: var(--texto-destaque);
 }
@@ -239,6 +249,141 @@ input {
 button.secundario {
   background: var(--fundo-secao);
   color: var(--texto);
+}
+
+.editando button.secundario {
+  background: var(--fundo);
+}
+
+.perigo {
+  color: var(--perigo);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.espaco {
+  flex: 1;
+}
+
+/* Só para leitores de tela (TalkBack). */
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+select {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--dica) 40%, transparent);
+  border-radius: 8px;
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+}
+
+/* Nova tarefa */
+.nova {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
+.nova-linha,
+.prazo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nova-linha select,
+.nova-linha input {
+  flex: 1 1 8em;
+  width: auto;
+}
+
+.nova-linha .principal {
+  flex: 0 0 auto;
+}
+
+.prazo input {
+  flex: 1 1 10em;
+  width: auto;
+}
+
+.editando label {
+  color: var(--dica);
+  font-size: 13px;
+}
+
+.data {
+  color: var(--dica);
+  font-size: 14px;
+}
+
+.data.atrasada {
+  color: var(--perigo);
+}
+
+/* Seções que começam fechadas (próximas, sem prazo) */
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary h2 {
+  display: inline-block;
+}
+
+details > summary h2::after {
+  content: " ▸";
+}
+
+details[open] > summary h2::after {
+  content: " ▾";
+}
+
+/* Barra "Desfazer", presa embaixo da tela */
+.desfazer {
+  position: fixed;
+  right: calc(12px + var(--margem-dir));
+  bottom: calc(12px + var(--margem-base));
+  left: calc(12px + var(--margem-esq));
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 616px;
+  margin: 0 auto;
+  padding: 6px 6px 6px 16px;
+  border-radius: 12px;
+  background: var(--texto);
+  color: var(--fundo);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+}
+
+.desfazer span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desfazer button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--destaque);
+  font-weight: 600;
 }
 
 .rodape {

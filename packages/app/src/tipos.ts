@@ -9,5 +9,8 @@ export interface Hoje {
   readonly abertas: readonly Tarefa[];
   /** Concluídas hoje. */
   readonly feitas: readonly Tarefa[];
-  readonly semPrazo: number;
+  /** Abertas sem prazo. */
+  readonly semPrazo: readonly Tarefa[];
+  /** Abertas com prazo depois de hoje, pela data. */
+  readonly proximas: readonly Tarefa[];
 }

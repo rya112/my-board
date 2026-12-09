@@ -1,33 +1,80 @@
 #!/usr/bin/env bash
-# Teste de fumaça no emulador: instala o APK, abre o app e confere que a tela Hoje
-# carregou (WebView, assets locais e CSP funcionando sem permissão de internet) e que o
-# banco SQLite abriu e migrou (instalação nova: a lista vem vazia, sem erro de banco).
+# Teste de fumaça no emulador:
+# 1. instala o APK e abre o app: a tela Hoje carrega (WebView, assets locais e CSP sem
+#    permissão de internet) e o banco abre e migra (instalação nova: tela de boas-vindas);
+# 2. cria uma tarefa digitando, como uma pessoa faria;
+# 3. fecha o app de vez, abre de novo e confere que a tarefa continua lá (gravou no SQLite).
 set -euo pipefail
 
 apk="$1"
 pacote=io.github.rya112.myboard
+tarefa=TarefaDoEmulador
 mkdir -p emulador
 
-adb install -r "$apk"
-adb shell dumpsys package "$pacote" | grep -i 'android.permission.INTERNET' && { echo "o app tem INTERNET"; exit 1; } || true
-adb logcat -c
-adb shell monkey -p "$pacote" -c android.intent.category.LAUNCHER 1
+# Despeja a tela em emulador/tela.xml; devolve erro se não conseguir.
+despejar() {
+  adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1 && adb shell cat /sdcard/tela.xml > emulador/tela.xml
+}
 
-ok=0
-for _ in $(seq 1 30); do
-  sleep 2
-  adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1 || continue
-  adb shell cat /sdcard/tela.xml > emulador/tela.xml
-  if grep -q 'Não foi possível abrir o banco' emulador/tela.xml; then break; fi
-  if grep -q 'Nada vence hoje' emulador/tela.xml && grep -q 'Hoje' emulador/tela.xml; then ok=1; break; fi
-done
+# Espera até a tela conter o texto (até ~60 s).
+esperar() {
+  for _ in $(seq 1 30); do
+    sleep 2
+    despejar || continue
+    if grep -q 'Não foi possível abrir o banco' emulador/tela.xml; then return 1; fi
+    if grep -q "$1" emulador/tela.xml; then return 0; fi
+  done
+  return 1
+}
+
+# Toca no centro do primeiro elemento cujo nó contém o texto.
+tocar() {
+  local alvo="$1" limites
+  limites=$(grep -o "<node[^>]*$alvo[^>]*>" emulador/tela.xml | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+  # shellcheck disable=SC2086
+  set -- $limites
+  [ "$#" -eq 4 ] || { echo "não achei na tela: $alvo"; return 1; }
+  adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+}
+
+abrir() {
+  adb shell monkey -p "$pacote" -c android.intent.category.LAUNCHER 1 >/dev/null
+}
+
+falhar() {
+  echo "$1 Veja os artefatos (tela.xml, hoje.png, logcat.txt)."
+  adb exec-out screencap -p > emulador/hoje.png || true
+  adb logcat -d > emulador/logcat.txt || true
+  grep -iE 'Capacitor|chromium|Console' emulador/logcat.txt | tail -50 || true
+  exit 1
+}
+
+adb install -r "$apk"
+if grep -qi 'android.permission.INTERNET: granted=true' <<<"$(adb shell dumpsys package "$pacote")"; then
+  echo "o app tem INTERNET"
+  exit 1
+fi
+adb logcat -c
+abrir
+
+esperar 'Anote acima' || falhar "A tela Hoje (instalação nova) não apareceu."
+echo "Tela Hoje carregou com o banco do aparelho."
+
+# O primeiro campo de texto da tela é o da nova tarefa.
+tocar 'class="android.widget.EditText"' || falhar "Campo de nova tarefa não encontrado."
+sleep 1
+adb shell input text "$tarefa"
+sleep 1
+despejar
+tocar 'text="Adicionar"' || falhar "Botão Adicionar não encontrado."
+esperar "$tarefa" || falhar "A tarefa criada não apareceu."
+echo "Tarefa criada pela tela."
+
+adb shell am force-stop "$pacote"
+sleep 2
+abrir
+esperar "$tarefa" || falhar "A tarefa sumiu depois de fechar e abrir o app."
+echo "A tarefa continua lá depois de fechar e abrir o app."
 
 adb exec-out screencap -p > emulador/hoje.png || true
 adb logcat -d > emulador/logcat.txt || true
-
-if [ "$ok" != 1 ]; then
-  echo "A tela Hoje não apareceu. Veja os artefatos (tela.xml, hoje.png, logcat.txt)."
-  grep -iE 'Capacitor|chromium|Console' emulador/logcat.txt | tail -50 || true
-  exit 1
-fi
-echo "Tela Hoje carregou no emulador, com o banco do aparelho."
