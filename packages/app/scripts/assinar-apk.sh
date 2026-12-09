@@ -24,9 +24,9 @@ trap 'rm -f "$alinhado"' EXIT
   --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
   --out "$saida" "$alinhado"
 # Imprime a impressão digital SHA-256 do certificado; o formato da linha muda entre versões
-# do apksigner ("Signer #1 ..." ou "Signer (minSdkVersion=...) ...").
+# do apksigner ("Signer #1 certificate ...", "V3.0 Signer: certificate ...").
 certificados="$("$ferramentas/apksigner" verify --print-certs "$saida")"
-digital="$(sed -n 's/^Signer[^:]*certificate SHA-256 digest: //p' <<<"$certificados" | sort -u)"
+digital="$(sed -nE 's/^.*Signer[^:]*:? certificate SHA-256 digest: //p' <<<"$certificados" | sort -u)"
 if ! [[ "$digital" =~ ^[0-9a-f]{64}$ ]]; then
   echo "Não consegui ler um único certificado do APK assinado:" >&2
   echo "$certificados" >&2

@@ -28,7 +28,7 @@ O checksum mostra que o download chegou inteiro e é o arquivo publicado. Ele n�
 apksigner verify --print-certs my-board-X.Y.Z.apk
 ```
 
-A linha `Signer #1 certificate SHA-256 digest` precisa ser igual a [`.github/certificado-release.sha256`](../.github/certificado-release.sha256), o mesmo valor que aparece nas notas de todas as versões. Esse valor não muda de uma versão para outra. Se mudar, não instale.
+A linha `certificate SHA-256 digest` (o começo dela muda com a versão do `apksigner`) precisa ser igual a [`.github/certificado-release.sha256`](../.github/certificado-release.sha256), o mesmo valor que aparece nas notas de todas as versões. Esse valor não muda de uma versão para outra. Se mudar, não instale.
 
 ## Saber se há versão nova
 
