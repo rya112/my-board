@@ -1,0 +1,76 @@
+import { type AvisoPlanejado, horaNoFuso, planejarAvisos } from '@my-board/core';
+import type { Dados } from '../dados.ts';
+import type { Permissao } from './aparelho.ts';
+
+/** O que o reagendamento usa do aparelho (no teste, um falso). */
+export interface Agenda {
+  permissao(): Promise<Permissao>;
+  agendar(plano: readonly AvisoPlanejado[]): Promise<void>;
+}
+
+/**
+ * Refaz o plano a partir do banco e troca o que está agendado. Desligados ou sem permissão,
+ * desarma tudo. Devolve quantos avisos ficaram agendados.
+ */
+export async function reagendar(dados: Dados, agenda: Agenda, agora: Date, fuso: string): Promise<number> {
+  const config = await dados.avisos();
+  if (!config.ligados || (await agenda.permissao()) !== 'concedida') {
+    await agenda.agendar([]);
+    return 0;
+  }
+  const hoje = await dados.hoje();
+  const plano = planejarAvisos({
+    config,
+    hoje: hoje.dia,
+    agora: horaNoFuso(agora, fuso),
+    tarefas: [...hoje.abertas, ...hoje.proximas, ...hoje.semPrazo],
+  });
+  await agenda.agendar(plano);
+  return plano.length;
+}
+
+/**
+ * Junta disparos seguidos: enquanto um roda, os pedidos que chegam viram uma só rodada depois.
+ * Erros vão para `falhou`, sem derrubar quem disparou.
+ */
+export function coalescer(tarefa: () => Promise<unknown>, falhou: (e: unknown) => void = () => {}): () => Promise<void> {
+  let rodando: Promise<void> | null = null;
+  let deNovo = false;
+  const disparar = (): Promise<void> => {
+    if (rodando) {
+      deNovo = true;
+      return rodando;
+    }
+    rodando = (async () => {
+      try {
+        do {
+          deNovo = false;
+          try {
+            await tarefa();
+          } catch (e) {
+            falhou(e);
+          }
+        } while (deNovo);
+      } finally {
+        rodando = null;
+      }
+    })();
+    return rodando;
+  };
+  return disparar;
+}
+
+const MUDAM_TAREFAS = ['criar', 'concluir', 'adiar', 'editar', 'remover', 'reabrir', 'confirmar', 'salvarAvisos'] as const;
+
+/** Os mesmos dados, mas cada mudança em tarefas ou nos avisos dispara `reagendar` (sem esperar). */
+export function comReagendamento(dados: Dados, disparar: () => void): Dados {
+  const embrulhado: Dados = { ...dados };
+  for (const nome of MUDAM_TAREFAS) {
+    const original = dados[nome] as (...args: unknown[]) => Promise<void>;
+    (embrulhado as unknown as Record<string, unknown>)[nome] = async (...args: unknown[]) => {
+      await original(...args);
+      disparar();
+    };
+  }
+  return embrulhado;
+}

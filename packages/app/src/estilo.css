@@ -503,3 +503,73 @@ fieldset.tipo label {
 .ideia .titulo {
   padding: 12px 6px;
 }
+
+/* Avisos */
+.config-avisos {
+  display: grid;
+  gap: 8px;
+}
+
+.rotulo-aviso {
+  color: var(--dica);
+  font-size: 13px;
+}
+
+.config-avisos .principal {
+  margin-top: 12px;
+}
+
+.estado-avisos {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--fundo-secao);
+}
+
+.estado-avisos-texto {
+  margin: 0;
+}
+
+.bateria {
+  margin-top: 24px;
+  font-size: 14px;
+}
+
+.bateria > summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--destaque);
+}
+
+.bateria > summary::after {
+  content: " ▸";
+}
+
+.bateria[open] > summary::after {
+  content: " ▾";
+}
+
+/* Pergunta antes de uma ação em lote (vinda de uma notificação) */
+.confirmar-lote {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 12px;
+}
+
+.confirmar-lote span {
+  white-space: normal;
+}
+
+.confirmar-lote .botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirmar-lote button.principal {
+  padding: 0 16px;
+  border-radius: 8px;
+  background: var(--destaque);
+  color: var(--texto-destaque);
+}

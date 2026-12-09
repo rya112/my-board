@@ -1,7 +1,8 @@
 import { type Proposta, somarDias } from '@my-board/core';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ResultadoDaAcao } from './avisos/acoes.ts';
 import { Captura, type Compartilhado } from './Captura.tsx';
-import { type Acoes, Aviso, BarraDesfazer, Cabecalho, Feitas, Secao } from './componentes.tsx';
+import { type Acoes, Aviso, BarraConfirmar, BarraDesfazer, Cabecalho, Feitas, Secao } from './componentes.tsx';
 import type { Dados } from './dados.ts';
 import { adiarLocal, concluirLocal, editarLocal, removerLocal, separar, vazio } from './estado.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
@@ -11,13 +12,30 @@ export const TEMPO_DESFAZER_MS = 6000;
 
 interface Desfazer {
   readonly texto: string;
-  readonly id: string;
+  /** Sem ela, a barra só informa. */
+  readonly acao?: () => Promise<void>;
 }
 
-export function App({ dados, compartilhado }: { dados: Dados; compartilhado?: Compartilhado | null }) {
+/** O resultado de um botão tocado numa notificação; `n` muda a cada toque. */
+export interface DaNotificacao {
+  readonly resultado: ResultadoDaAcao;
+  readonly n: number;
+}
+
+export function App({
+  dados,
+  compartilhado,
+  notificacao,
+}: {
+  dados: Dados;
+  compartilhado?: Compartilhado | null;
+  notificacao?: DaNotificacao | null;
+}) {
   const [hoje, setHoje] = useState<Hoje | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null);
+  // Ação em lote pedida pela notificação, esperando o "sim" da pessoa.
+  const [lote, setLote] = useState<ResultadoDaAcao | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   async function carregar() {
@@ -33,10 +51,35 @@ export function App({ dados, compartilhado }: { dados: Dados; compartilhado?: Co
     return () => clearTimeout(temporizador.current);
   }, [dados]);
 
-  function oferecerDesfazer(texto: string, id: string) {
+  function oferecerDesfazer(texto: string, acao?: () => Promise<void>) {
     clearTimeout(temporizador.current);
-    setDesfazer({ texto, id });
+    setDesfazer({ texto, ...(acao ? { acao } : {}) });
     temporizador.current = setTimeout(() => setDesfazer(null), TEMPO_DESFAZER_MS);
+  }
+
+  // Um botão da notificação já mexeu no banco: recarrega e mostra o que fez.
+  useEffect(() => {
+    if (!notificacao) return;
+    void carregar();
+    if (notificacao.resultado.confirmar) {
+      clearTimeout(temporizador.current);
+      setDesfazer(null);
+      setLote(notificacao.resultado);
+    } else {
+      setLote(null);
+      oferecerDesfazer(notificacao.resultado.texto, notificacao.resultado.desfazer);
+    }
+  }, [notificacao?.n]);
+
+  async function executarLote(executar: () => Promise<ResultadoDaAcao>) {
+    setLote(null);
+    try {
+      const r = await executar();
+      oferecerDesfazer(r.texto, r.desfazer);
+    } catch {
+      setErro('Não foi possível adiar as tarefas.');
+    }
+    await carregar();
   }
 
   /** Aplica a mudança na tela na hora e grava; se a gravação falhar, recarrega. */
@@ -66,11 +109,11 @@ export function App({ dados, compartilhado }: { dados: Dados; compartilhado?: Co
     }
   }
 
-  async function reabrir(id: string) {
+  async function desfazerAgora(acao: () => Promise<void>) {
     clearTimeout(temporizador.current);
     setDesfazer(null);
     try {
-      await dados.reabrir(id);
+      await acao();
     } catch {
       setErro('Não foi possível desfazer.');
     }
@@ -88,7 +131,7 @@ export function App({ dados, compartilhado }: { dados: Dados; compartilhado?: Co
           () => dados.concluir(t.id),
         )
       )
-        oferecerDesfazer(`Concluída: ${t.titulo}`, t.id);
+        oferecerDesfazer(`Concluída: ${t.titulo}`, () => dados.reabrir(t.id));
     },
     adiar: (t: Tarefa) =>
       void agir(
@@ -107,11 +150,13 @@ export function App({ dados, compartilhado }: { dados: Dados; compartilhado?: Co
           () => dados.remover(t.id),
         )
       )
-        oferecerDesfazer(`Removida: ${t.titulo}`, t.id);
+        oferecerDesfazer(`Removida: ${t.titulo}`, () => dados.reabrir(t.id));
     },
   };
 
   const { atrasadas, deHoje } = separar(hoje);
+  const acaoDesfazer = desfazer?.acao;
+  const confirmarLote = lote?.confirmar;
   return (
     <main>
       <Cabecalho hoje={hoje} />
@@ -132,9 +177,18 @@ export function App({ dados, compartilhado }: { dados: Dados; compartilhado?: Co
       <Secao titulo="Próximas" tarefas={hoje.proximas} dia={hoje.dia} acoes={acoes} recolhida />
       <Secao titulo="Sem prazo" tarefas={hoje.semPrazo} dia={hoje.dia} acoes={acoes} recolhida />
       <p class="rodape">
-        <a href="#diagnostico">Diagnóstico</a> · {__BUILD__}
+        <a href="#avisos">🔔 Avisos</a> · <a href="#diagnostico">Diagnóstico</a> · {__BUILD__}
       </p>
-      {desfazer && <BarraDesfazer texto={desfazer.texto} desfazer={() => void reabrir(desfazer.id)} />}
+      {lote && confirmarLote ? (
+        <BarraConfirmar
+          texto={lote.texto}
+          botao={confirmarLote.botao}
+          confirmar={() => void executarLote(() => confirmarLote.executar())}
+          cancelar={() => setLote(null)}
+        />
+      ) : (
+        desfazer && <BarraDesfazer texto={desfazer.texto} {...(acaoDesfazer ? { desfazer: () => void desfazerAgora(acaoDesfazer) } : {})} />
+      )}
     </main>
   );
 }
