@@ -56,6 +56,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: build web + cap sync
         run: npm run android:sync --workspace @my-board/app
+        env:
+          # Aparece no rodapé do app, para saber qual APK está instalado.
+          MYBOARD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          MYBOARD_PR: ${{ github.event.pull_request.number }}
       - name: APK de depuração
         working-directory: packages/app/android
         run: ./gradlew assembleDebug --no-daemon

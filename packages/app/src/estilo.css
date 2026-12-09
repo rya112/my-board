@@ -8,6 +8,14 @@
   --texto-destaque: #ffffff;
   --perigo: #d14e4e;
   color-scheme: light dark;
+  /*
+   * Espaço das barras do sistema (hora e bateria em cima, navegação embaixo). No Android,
+   * o Capacitor injeta --safe-area-inset-*; no navegador vale o env() padrão.
+   */
+  --margem-topo: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --margem-base: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --margem-esq: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --margem-dir: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -42,7 +50,7 @@ body {
 main {
   max-width: 640px;
   margin: 0 auto;
-  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+  padding: calc(16px + var(--margem-topo)) calc(16px + var(--margem-dir)) calc(24px + var(--margem-base)) calc(16px + var(--margem-esq));
 }
 
 main.aviso {
@@ -237,6 +245,7 @@ button.secundario {
   margin-top: 32px;
   text-align: center;
   font-size: 13px;
+  color: var(--dica);
 }
 
 .rodape a,
