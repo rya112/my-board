@@ -37,7 +37,7 @@ describe('repositório de tarefas', () => {
     await expect(repo.criar({ titulo: 'x', prazo: '2026-02-30' })).rejects.toThrow('Data inválida');
   });
 
-  it('o dia traz abertas até hoje, atrasadas primeiro, e conta as sem prazo', async () => {
+  it('o dia traz abertas até hoje (atrasadas primeiro), as sem prazo e as próximas', async () => {
     const { repo } = await novoRepo();
     await repo.criar({ titulo: 'Hoje', prazo: '2026-12-09' });
     await repo.criar({ titulo: 'Ontem', prazo: '2026-12-08' });
@@ -45,7 +45,8 @@ describe('repositório de tarefas', () => {
     await repo.criar({ titulo: 'Livre' });
     const doDia = await repo.doDia('2026-12-09');
     expect(doDia.abertas.map((t) => t.titulo)).toEqual(['Ontem', 'Hoje']);
-    expect(doDia.semPrazo).toBe(1);
+    expect(doDia.semPrazo.map((t) => t.titulo)).toEqual(['Livre']);
+    expect(doDia.proximas.map((t) => t.titulo)).toEqual(['Amanhã']);
   });
 
   it('concluir registra no livro com o dia do aparelho; concluir de novo devolve null', async () => {
@@ -81,7 +82,7 @@ describe('repositório de tarefas', () => {
     expect(await repo.remover(t.id)).toMatchObject({ id: t.id });
     expect(await repo.remover(t.id)).toBeNull();
     expect(await repo.adiar(t.id, '2026-12-20')).toBeNull();
-    expect(await repo.doDia('2026-12-31')).toEqual({ abertas: [], semPrazo: 0 });
+    expect(await repo.doDia('2026-12-31')).toEqual({ abertas: [], semPrazo: [], proximas: [] });
   });
 
   it('a tela Hoje sobre o banco: dia, feitas e erro ao mexer em tarefa que não está aberta', async () => {
@@ -91,9 +92,27 @@ describe('repositório de tarefas', () => {
     const b = await repo.criar({ titulo: 'B', prazo: dia });
     await dados.concluir(a.id);
     await dados.adiar(b.id);
-    expect(await dados.hoje()).toEqual({ dia, abertas: [], feitas: [{ ...a }], semPrazo: 0 });
-    await expect(dados.concluir(a.id)).rejects.toThrow('não está aberta');
+    expect(await dados.hoje()).toEqual({ dia, abertas: [], feitas: [{ ...a }], semPrazo: [], proximas: [{ ...b, prazo: '2026-12-10' }] });
+    await expect(dados.concluir(a.id)).rejects.toThrow('fora do estado esperado');
     dia = '2026-12-10';
     expect((await dados.hoje()).abertas.map((t) => t.id)).toEqual([b.id]);
+  });
+
+  it('reabrir desfaz conclusão (com evento no livro) e remoção; tarefa aberta devolve null', async () => {
+    const { repo, db } = await novoRepo();
+    const a = await repo.criar({ titulo: 'A', prazo: dia });
+    const b = await repo.criar({ titulo: 'B', prazo: dia });
+    expect(await repo.reabrir(a.id)).toBeNull();
+    await repo.concluir(a.id);
+    expect(await repo.reabrir(a.id)).toMatchObject({ id: a.id });
+    expect(await repo.feitasNoDia(dia)).toEqual([]);
+    expect(db.prepare('select tipo from conclusoes order by registrada_em').all()).toEqual([{ tipo: 'concluida' }, { tipo: 'desfeita' }]);
+    await repo.remover(b.id);
+    expect(await repo.reabrir(b.id)).toMatchObject({ id: b.id });
+    expect((await repo.doDia(dia)).abertas.map((t) => t.id)).toEqual([a.id, b.id]);
+    expect(await repo.reabrir('nao-existe')).toBeNull();
+    // Concluir de novo depois de desfazer volta para as feitas.
+    await repo.concluir(a.id);
+    expect((await repo.feitasNoDia(dia)).map((t) => t.id)).toEqual([a.id]);
   });
 });

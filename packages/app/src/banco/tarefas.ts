@@ -53,10 +53,14 @@ export function criarRepositorioTarefas(
         `select ${RESUMO} from tarefas where estado = 'aberta' and prazo <= ? order by prazo, criada_em, rowid`,
         [dia],
       );
-      const [contagem] = await banco.consultar<{ n: number }>(
-        `select count(*) as n from tarefas where estado = 'aberta' and prazo is null`,
+      const semPrazo = await banco.consultar<Linha>(
+        `select ${RESUMO} from tarefas where estado = 'aberta' and prazo is null order by criada_em, rowid`,
       );
-      return { abertas: abertas.map(resumo), semPrazo: Number(contagem?.n ?? 0) };
+      const proximas = await banco.consultar<Linha>(
+        `select ${RESUMO} from tarefas where estado = 'aberta' and prazo > ? order by prazo, criada_em, rowid`,
+        [dia],
+      );
+      return { abertas: abertas.map(resumo), semPrazo: semPrazo.map(resumo), proximas: proximas.map(resumo) };
     },
 
     async feitasNoDia(dia) {
@@ -117,6 +121,26 @@ export function criarRepositorioTarefas(
 
     async remover(id) {
       return banco.transacao((tx) => mudarAberta(tx, id, `estado = 'removida'`, []));
+    },
+
+    async reabrir(id) {
+      return banco.transacao(async (tx) => {
+        const [atual] = await tx.consultar<{ estado: string; prazo: string | null }>('select estado, prazo from tarefas where id = ?', [
+          id,
+        ]);
+        if (!atual || atual.estado === 'aberta') return null;
+        const agora = relogio.agora().toISOString();
+        await tx.executar(`update tarefas set estado = 'aberta', atualizada_em = ? where id = ?`, [agora, id]);
+        if (atual.estado === 'concluida') {
+          // A conclusão continua no livro; desfazer é um evento novo.
+          await tx.executar(
+            `insert into conclusoes (id, tarefa_id, data_ocorrencia, dia, tipo, registrada_em) values (?, ?, ?, ?, 'desfeita', ?)`,
+            [novoId(), id, atual.prazo, relogio.dia(), agora],
+          );
+        }
+        const [linha] = await tx.consultar<Linha>(`select ${RESUMO} from tarefas where id = ?`, [id]);
+        return linha ? resumo(linha) : null;
+      });
     },
   };
 }

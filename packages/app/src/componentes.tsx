@@ -1,0 +1,278 @@
+import { diaCurto, MAX_TITULO, somarDias } from '@my-board/core';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { progresso } from './estado.ts';
+import type { Hoje, Tarefa } from './tipos.ts';
+
+export function Aviso({ texto }: { texto: string }) {
+  return (
+    <main class="aviso">
+      <p>{texto}</p>
+    </main>
+  );
+}
+
+export function Cabecalho({ hoje }: { hoje: Hoje }) {
+  const { feitas, planejadas, fracao } = progresso(hoje);
+  // Anel: o traço visível é a fração do perímetro.
+  const raio = 34;
+  const perimetro = 2 * Math.PI * raio;
+  return (
+    <header>
+      <svg class="anel" viewBox="0 0 80 80" role="img" aria-label={`${feitas} de ${planejadas} feitas hoje`}>
+        <circle class="anel-fundo" cx="40" cy="40" r={raio} />
+        {/* Com zero feitas, o traço não aparece (a ponta arredondada viraria um ponto). */}
+        {fracao > 0 && (
+          <circle
+            class="anel-progresso"
+            cx="40"
+            cy="40"
+            r={raio}
+            stroke-dasharray={perimetro}
+            stroke-dashoffset={perimetro * (1 - fracao)}
+            transform="rotate(-90 40 40)"
+          />
+        )}
+        <text x="40" y="45" text-anchor="middle">
+          {planejadas === 0 ? '—' : `${feitas}/${planejadas}`}
+        </text>
+      </svg>
+      <div>
+        <h1>Hoje</h1>
+        <p class="dica">{diaCurto(hoje.dia)}</p>
+      </div>
+    </header>
+  );
+}
+
+type Quando = 'hoje' | 'amanha' | 'sem' | 'data';
+
+/** Campo para anotar uma tarefa nova. */
+export function NovaTarefa({ dia, criar }: { dia: string; criar(titulo: string, prazo: string | null): Promise<boolean> }) {
+  const [titulo, setTitulo] = useState('');
+  const [quando, setQuando] = useState<Quando>('hoje');
+  const [data, setData] = useState(somarDias(dia, 1));
+  const [gravando, setGravando] = useState(false);
+
+  const prazo = { hoje: dia, amanha: somarDias(dia, 1), sem: null, data: data || null }[quando];
+  const valido = titulo.trim().length > 0 && !gravando;
+
+  async function enviar(e: Event) {
+    e.preventDefault();
+    if (!valido) return;
+    setGravando(true);
+    if (await criar(titulo.trim(), prazo)) setTitulo('');
+    setGravando(false);
+  }
+
+  return (
+    <form class="nova" onSubmit={enviar}>
+      <label class="oculto" for="nova-titulo">
+        Nova tarefa
+      </label>
+      <input
+        id="nova-titulo"
+        value={titulo}
+        maxLength={MAX_TITULO}
+        placeholder="Nova tarefa…"
+        enterKeyHint="done"
+        autoComplete="off"
+        onInput={(e) => setTitulo(e.currentTarget.value)}
+      />
+      <div class="nova-linha">
+        <label class="oculto" for="nova-quando">
+          Quando
+        </label>
+        <select id="nova-quando" value={quando} onChange={(e) => setQuando(e.currentTarget.value as Quando)}>
+          <option value="hoje">Hoje</option>
+          <option value="amanha">Amanhã</option>
+          <option value="sem">Sem prazo</option>
+          <option value="data">Outra data</option>
+        </select>
+        {quando === 'data' && (
+          <input type="date" aria-label="Data" value={data} min={dia} onInput={(e) => setData(e.currentTarget.value)} />
+        )}
+        <button type="submit" class="principal" disabled={!valido}>
+          Adicionar
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export interface Acoes {
+  concluir(t: Tarefa): void;
+  adiar(t: Tarefa): void;
+  salvar(t: Tarefa, mudancas: { titulo: string; prazo: string | null }): void;
+  remover(t: Tarefa): void;
+}
+
+/** "amanhã", "ter 08/12"… Só para datas diferentes de hoje. */
+function rotuloData(prazo: string, dia: string): string {
+  return prazo === somarDias(dia, 1) ? 'amanhã' : diaCurto(prazo);
+}
+
+export function Secao({
+  titulo,
+  tarefas,
+  dia,
+  acoes,
+  recolhida = false,
+}: {
+  titulo: string;
+  tarefas: readonly Tarefa[];
+  dia: string;
+  acoes: Acoes;
+  /** Começa fechada, com a contagem no título (próximas e sem prazo). */
+  recolhida?: boolean;
+}) {
+  if (tarefas.length === 0) return null;
+  const lista = (
+    <ul>
+      {tarefas.map((t) => (
+        <ItemTarefa key={t.id} tarefa={t} dia={dia} acoes={acoes} />
+      ))}
+    </ul>
+  );
+  if (recolhida) {
+    return (
+      <details>
+        <summary>
+          <h2>
+            {titulo} ({tarefas.length})
+          </h2>
+        </summary>
+        {lista}
+      </details>
+    );
+  }
+  return (
+    <section>
+      <h2>{titulo}</h2>
+      {lista}
+    </section>
+  );
+}
+
+export function Feitas({ tarefas }: { tarefas: readonly Tarefa[] }) {
+  if (tarefas.length === 0) return null;
+  return (
+    <section>
+      <h2>Feitas</h2>
+      <ul>
+        {tarefas.map((t) => (
+          <li key={t.id} class="tarefa feita">
+            <span class="marca" aria-hidden="true">
+              ✓
+            </span>
+            <span class="titulo">
+              <span class="oculto">Feita: </span>
+              {t.titulo}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ItemTarefa({ tarefa, dia, acoes }: { tarefa: Tarefa; dia: string; acoes: Acoes }) {
+  const [editando, setEditando] = useState(false);
+
+  if (editando) return <EditarTarefa tarefa={tarefa} acoes={acoes} fechar={() => setEditando(false)} />;
+
+  const data = tarefa.prazo !== null && tarefa.prazo !== dia ? rotuloData(tarefa.prazo, dia) : null;
+  const atrasada = tarefa.prazo !== null && tarefa.prazo < dia;
+  // Adiar para amanhã só faz sentido para o que vence até hoje.
+  const podeAdiar = tarefa.prazo !== null && tarefa.prazo <= dia;
+  return (
+    <li class="tarefa">
+      <button type="button" class="marca" aria-label={`Concluir ${tarefa.titulo}`} onClick={() => acoes.concluir(tarefa)} />
+      <button
+        type="button"
+        class="titulo"
+        aria-label={`${tarefa.titulo}${data ? `, ${atrasada ? 'venceu' : 'vence'} ${data}` : ''}. Editar`}
+        onClick={() => setEditando(true)}
+      >
+        {tarefa.titulo}
+        {data && <span class={atrasada ? 'data atrasada' : 'data'}> · {data}</span>}
+      </button>
+      {podeAdiar && (
+        <button type="button" class="adiar" aria-label={`Adiar ${tarefa.titulo} para amanhã`} onClick={() => acoes.adiar(tarefa)}>
+          ⏭
+        </button>
+      )}
+    </li>
+  );
+}
+
+function EditarTarefa({ tarefa, acoes, fechar }: { tarefa: Tarefa; acoes: Acoes; fechar(): void }) {
+  const [titulo, setTitulo] = useState(tarefa.titulo);
+  const [prazo, setPrazo] = useState(tarefa.prazo ?? '');
+  const id = `editar-${tarefa.id}`;
+  const campo = useRef<HTMLInputElement>(null);
+
+  // O foco vai para o título porque a pessoa acabou de tocar na tarefa para editar.
+  useEffect(() => campo.current?.focus(), []);
+
+  function salvar(e: Event) {
+    e.preventDefault();
+    const limpo = titulo.trim();
+    if (!limpo) return;
+    fechar();
+    acoes.salvar(tarefa, { titulo: limpo, prazo: prazo || null });
+  }
+
+  return (
+    <li class="tarefa editando">
+      <form onSubmit={salvar}>
+        <label for={`${id}-titulo`}>Título</label>
+        <input
+          id={`${id}-titulo`}
+          value={titulo}
+          ref={campo}
+          maxLength={MAX_TITULO}
+          enterKeyHint="done"
+          onInput={(e) => setTitulo(e.currentTarget.value)}
+        />
+        <label for={`${id}-prazo`}>Prazo</label>
+        <div class="prazo">
+          <input id={`${id}-prazo`} type="date" value={prazo} onInput={(e) => setPrazo(e.currentTarget.value)} />
+          <button type="button" class="secundario" disabled={!prazo} onClick={() => setPrazo('')}>
+            Sem prazo
+          </button>
+        </div>
+        <div class="botoes">
+          <button
+            type="button"
+            class="perigo"
+            onClick={() => {
+              fechar();
+              acoes.remover(tarefa);
+            }}
+          >
+            Remover
+          </button>
+          <span class="espaco" />
+          <button type="button" class="secundario" onClick={fechar}>
+            Cancelar
+          </button>
+          <button type="submit" class="principal" disabled={!titulo.trim()}>
+            Salvar
+          </button>
+        </div>
+      </form>
+    </li>
+  );
+}
+
+/** Barra "Concluída · Desfazer", que some sozinha depois de alguns segundos. */
+export function BarraDesfazer({ texto, desfazer }: { texto: string; desfazer(): void }) {
+  return (
+    <div class="desfazer" role="status">
+      <span>{texto}</span>
+      <button type="button" onClick={desfazer}>
+        Desfazer
+      </button>
+    </div>
+  );
+}
