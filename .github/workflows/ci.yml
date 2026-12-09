@@ -76,7 +76,7 @@ jobs:
       - name: APK de depuração
         working-directory: packages/app/android
         run: ./gradlew assembleDebug --no-daemon
-      - name: manifesto do APK (sem internet, sem biometria, sem backup na nuvem)
+      - name: manifesto do APK (sem biometria, sem backup na nuvem, rede só por HTTPS)
         run: ./packages/app/scripts/conferir-apk.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk
       # O mesmo build do workflow de release, assinado com uma chave descartável.
       - name: APK de release com chave descartável

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Só HTTPS, e só com as autoridades certificadoras do sistema (não as instaladas pela pessoa
+  ou por um perfil de empresa). Hoje a única conexão é a da captura com IA (#41).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

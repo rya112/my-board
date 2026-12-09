@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // Plugins próprios do app: registrados antes do super.onCreate, que cria a ponte.
         registerPlugin(CompartilharPlugin.class);
+        registerPlugin(IaPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

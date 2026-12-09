@@ -11,11 +11,16 @@ import { Backup } from './Backup.tsx';
 import type { Compartilhado } from './Captura.tsx';
 import { ouvirCompartilhamentos } from './compartilhar.ts';
 import { type Dados, dadosDoRepositorio, dadosEmMemoria, tarefasDeExemplo } from './dados.ts';
+import { Ia } from './Ia.tsx';
 import { Ideias } from './Ideias.tsx';
+import { iaDoAparelho } from './ia.ts';
 import './estilo.css';
 
 // Carregada só quando aberta: os plugins nativos não pesam na tela Hoje.
 const Diagnostico = lazy(() => import('./diagnostico/Diagnostico.tsx').then((m) => ({ default: m.Diagnostico })));
+
+/** A IA da captura (#41): no navegador, indisponível. */
+const ia = iaDoAparelho();
 
 const fusoDoAparelho = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -153,7 +158,10 @@ function Raiz() {
   if (rota === '#ideias') return <Ideias dados={dados} />;
   if (rota === '#avisos') return <Avisos dados={dados} permissoes={abertos?.permissoes ?? null} />;
   if (rota === '#backup') return <Backup dados={dados} />;
-  return <App dados={dados} compartilhado={compartilhado} notificacao={notificacao} />;
+  if (rota === '#ia') return <Ia dados={dados} ia={ia} />;
+  return (
+    <App dados={dados} ia={ia} compartilhado={compartilhado} compartilhadoUsado={() => setCompartilhado(null)} notificacao={notificacao} />
+  );
 }
 
 const raiz = document.getElementById('app');

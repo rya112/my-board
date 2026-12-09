@@ -7,6 +7,8 @@
 # 4. compartilha texto de outro app, com o app aberto e com o app fechado;
 # 5. liga os avisos, espera o check-in sair e toca em "Concluir" com o app fechado;
 # 6. cria um backup e confere que o arquivo sai cifrado pela tela de compartilhar;
+# 6b. liga a IA com uma chave de teste: a chave fica cifrada e a captura chama a API de
+#    verdade, que recusa a chave; a captura cai nas regras do aparelho com o aviso;
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
 #    app não é depurável.
 set -euo pipefail
@@ -96,10 +98,6 @@ confirmar() {
 }
 
 adb install -r "$apk"
-if grep -qi 'android.permission.INTERNET: granted=true' <<<"$(adb shell dumpsys package "$pacote")"; then
-  echo "o app tem INTERNET"
-  exit 1
-fi
 adb logcat -c
 abrir
 
@@ -231,6 +229,40 @@ if grep -q "$tarefa" emulador/backup.myboard; then falhar "O arquivo do backup t
 adb shell input keyevent KEYCODE_BACK
 esperar 'Backup criado.' || falhar "O app não confirmou o backup."
 echo "Backup: arquivo cifrado entregue à tela de compartilhar."
+
+# Captura com IA (#41). A chave de teste não vale: a Anthropic responde 401, o que mostra que
+# o pedido saiu do lado nativo por HTTPS e voltou, sem gastar nada.
+chave_teste="sk-ant-api03-emulador-$(printf 'x%.0s' $(seq 1 40))"
+js 'location.hash = "#ia"' >/dev/null || falhar "Não deu para abrir a tela IA."
+esperar 'Ligar IA' || falhar "A tela IA não apareceu."
+js "(() => {
+  const e = document.getElementById('ia-chave');
+  e.value = '$chave_teste';
+  e.dispatchEvent(new Event('input', { bubbles: true }));
+  [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Ligar IA').scrollIntoView({ block: 'center' });
+  return 'ok';
+})()" >/dev/null || falhar "Não deu para colar a chave de teste."
+sleep 1
+tocar 'text="Ligar IA"' || falhar "Botão Ligar IA não encontrado."
+esperar 'Desligar IA' || falhar "A IA não ligou."
+preferencias=$(adb shell run-as "$pacote" cat shared_prefs/ia.xml | tr -d '\r')
+grep -q 'name="chave"' <<<"$preferencias" || falhar "A chave da IA não foi guardada."
+if grep -q 'emulador' <<<"$preferencias"; then falhar "A chave da IA está em texto puro."; fi
+js 'location.hash = "#hoje"' >/dev/null || falhar "Não deu para voltar para Hoje."
+esperar 'Anotar' || falhar "A tela Hoje não voltou."
+js "(() => {
+  const e = document.getElementById('captura-texto');
+  e.value = 'pagar IPVA sexta';
+  e.dispatchEvent(new Event('input', { bubbles: true }));
+  // Depois de a tela atualizar com o texto, como um toque em Anotar.
+  return new Promise((pronto) => setTimeout(() => {
+    document.querySelector('form.nova').requestSubmit();
+    pronto('ok');
+  }, 300));
+})()" >/dev/null || falhar "Não deu para anotar com a IA."
+esperar 'A Anthropic recusou a chave' || falhar "A captura não avisou que a IA recusou a chave."
+grep -q 'Criar a tarefa' emulador/texto.txt || esperar 'Criar a tarefa' || falhar "A captura não caiu nas regras do aparelho."
+echo "IA: chave cifrada no aparelho; a API respondeu pelo lado nativo e a captura usou as regras locais."
 
 if [ -n "$apk_release" ]; then
   # Outra assinatura: o Android só aceita por cima depois de desinstalar.

@@ -2,7 +2,8 @@
 <!--
   Nada vai para o backup na nuvem do Google: os dados ficam no aparelho e o backup
   é o arquivo criptografado do próprio app (#39). A transferência direta entre
-  aparelhos (cabo ou Wi-Fi local, ao trocar de celular) continua permitida.
+  aparelhos (cabo ou Wi-Fi local, ao trocar de celular) continua permitida, menos a chave
+  da IA: ela só abre com o cofre deste aparelho (IaPlugin.java).
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -12,4 +13,7 @@
         <exclude domain="sharedpref" path="." />
         <exclude domain="external" path="." />
     </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="ia.xml" />
+    </device-transfer>
 </data-extraction-rules>
