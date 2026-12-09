@@ -1,0 +1,39 @@
+# My Board
+
+Painel pessoal da vida num app Android: tarefas, rotina e agenda, com gamificação configurável. **Local-first:** tudo fica no seu celular, sem servidor, sem conta e sem rastreamento.
+
+> **Em construção.** O plano está nas [issues](https://github.com/rya112/my-board/issues) e nos [milestones](https://github.com/rya112/my-board/milestones). O porquê do desenho está em [docs/arquitetura.md](docs/arquitetura.md).
+
+## Privacidade
+
+- Os dados ficam no aparelho. Nada de analytics, telemetria ou SDK de terceiros.
+- Nada sai do celular por padrão. A captura com IA é opcional, usa a chave da própria pessoa e manda só o texto capturado para a Anthropic.
+- O backup é um arquivo criptografado com senha, guardado onde você escolher.
+
+Detalhes em [docs/arquitetura.md](docs/arquitetura.md#o-que-sai-do-aparelho).
+
+## Estrutura
+
+```
+packages/core   domínio puro: tarefas, datas, captura, regras de XP (sem I/O)
+packages/app    o app (Preact + Vite; Android com Capacitor)
+```
+
+Regras de dependência, conferidas por `test/arquitetura.test.ts`: `core` não depende de nada; o `app` junta tudo.
+
+## Desenvolvimento
+
+Requer Node 26 (veja `.nvmrc`).
+
+```bash
+npm ci
+npm run lint        # Biome
+npm run typecheck   # tsc em todos os pacotes
+npm test            # Vitest
+npm run build       # build do app
+npm run dev -w @my-board/app   # o app no navegador, com dados de exemplo
+```
+
+## Licença
+
+[MIT](LICENSE). Projeto independente feito no Brasil.

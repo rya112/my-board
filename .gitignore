@@ -1,0 +1,29 @@
+# Dependências e build
+node_modules/
+dist/
+coverage/
+
+# Segredos (nunca no git)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Chaves de assinatura do app (ficam no cofre de senhas e nos segredos do CI)
+*.jks
+*.keystore
+
+# Dados locais e backups
+*.log
+*.myboard
+
+# Claude Code
+.claude/settings.local.json
+
+# Sistema e editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

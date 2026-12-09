@@ -1,0 +1,51 @@
+# Arquitetura: local-first no Android
+
+Decisão de dezembro de 2026. Substitui o desenho anterior (servidor em casa com Docker, Postgres, Tailscale e bot do Telegram).
+
+## Por quê
+
+- **Privacidade.** Conversas com bots do Telegram não têm criptografia de ponta a ponta: tarefas, ideias e resumos passariam pelos servidores do Telegram. Num app local, nada sai do aparelho por padrão.
+- **Facilidade.** Quem não é de TI não deveria ter que manter servidor, rede, certificados e backup de banco. O app se instala como qualquer outro.
+- **Menos peças.** Sem servidor não há porta exposta, credencial de banco, imagem Docker nem atualização de sistema para cuidar.
+
+Não existe "modo avançado" com servidor: o código do servidor e do bot sai do repositório.
+
+## Como fica
+
+| Peça | Como |
+|---|---|
+| App | O frontend em Preact, empacotado com Capacitor para Android |
+| Dados | SQLite dentro do app; a lógica de `core` roda no aparelho |
+| Lembretes | Notificações agendadas no próprio celular (sem serviço de push) |
+| Captura | Regras locais; IA opcional com a chave da própria pessoa |
+| Agenda | Calendário do aparelho (as contas que o celular já sincroniza), sem OAuth |
+| Backup | Arquivo criptografado com senha, guardado onde a pessoa quiser |
+| Distribuição | APK assinado no GitHub Releases; F-Droid e Play Store depois |
+| Vários aparelhos e família | Depois: sincronização com criptografia de ponta a ponta |
+
+## O que sai do aparelho
+
+| Dado | Para onde | Quando |
+|---|---|---|
+| Nada | — | Uso padrão |
+| Texto de uma captura | Anthropic (API) | Só com a IA ligada e a chave da pessoa; pela API, os dados não são usados para treino por padrão |
+| Arquivo de backup | Onde a pessoa escolher | Só quando ela exporta; vai criptografado |
+| Eventos da agenda | Continuam nas contas do aparelho (Google, Outlook…) | O app só lê o que o celular já tem |
+
+O backup automático do Android (que copia dados de apps para o Google Drive sem criptografia de ponta a ponta) fica desligado para o app.
+
+## Princípios
+
+Lições de agentes pessoais na nuvem, como o Muse da Meta (VM na nuvem do fornecedor, treino ligado por padrão, ações em massa e "sempre permitir" causando incidentes):
+
+1. **Os dados são da pessoa e ficam com ela.** Nada de telemetria, analytics ou SDK de terceiros.
+2. **A IA propõe, a pessoa confirma.** Nenhuma ação da IA acontece sem confirmação; não existe "sempre permitir".
+3. **Permissão mínima.** Cada permissão do Android é pedida na hora em que é usada, com o motivo; a agenda começa só com leitura.
+4. **Ações em lote pedem confirmação extra**, com a contagem do que vai mudar, e podem ser desfeitas.
+5. **Segredos no cofre do sistema.** A chave da IA fica no Android Keystore, nunca em texto puro.
+
+## Limites conhecidos
+
+- Os lembretes ficam no celular; no computador não há app por enquanto.
+- iOS fica para depois (a distribuição custa US$ 99/ano).
+- Sem sincronização, cada aparelho tem os seus dados; o backup é a forma de levar para um celular novo.

@@ -1,0 +1,14 @@
+{
+  "name": "@my-board/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Domínio puro: tarefas, rotinas e regras de XP. Sem I/O.",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

@@ -1,0 +1,234 @@
+/* Cores claras e escuras, conforme o tema do sistema. */
+:root {
+  --fundo: #ffffff;
+  --fundo-secao: #f1f1f4;
+  --texto: #000000;
+  --dica: #8e8e93;
+  --destaque: #2481cc;
+  --texto-destaque: #ffffff;
+  --perigo: #d14e4e;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #17212b;
+    --fundo-secao: #232e3c;
+    --texto: #f5f5f5;
+    --dica: #708499;
+    --destaque: #5288c1;
+    --texto-destaque: #ffffff;
+    --perigo: #ec3942;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font:
+    16px / 1.4 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+}
+
+main.aviso {
+  display: grid;
+  min-height: 60vh;
+  place-items: center;
+  text-align: center;
+  color: var(--dica);
+}
+
+header {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+h2 {
+  margin: 20px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dica);
+}
+
+.dica {
+  margin: 0;
+  color: var(--dica);
+  font-size: 14px;
+}
+
+.vazio {
+  margin: 32px 0;
+  text-align: center;
+  color: var(--dica);
+}
+
+.erro {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--fundo-secao);
+  color: var(--perigo);
+  font-size: 14px;
+}
+
+/* Anel de progresso */
+.anel {
+  width: 80px;
+  height: 80px;
+  flex: none;
+}
+
+.anel circle {
+  fill: none;
+  stroke-width: 8;
+}
+
+.anel-fundo {
+  stroke: var(--fundo-secao);
+}
+
+.anel-progresso {
+  stroke: var(--destaque);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s ease;
+}
+
+.anel text {
+  fill: var(--texto);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Lista */
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--fundo-secao);
+  overflow: hidden;
+}
+
+.tarefa {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 4px 0 12px;
+}
+
+.tarefa + .tarefa {
+  border-top: 1px solid color-mix(in srgb, var(--dica) 25%, transparent);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* Alvo de toque generoso: o círculo inteiro conclui. */
+.marca {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--dica);
+  border-radius: 50%;
+}
+
+.marca:active {
+  background: var(--destaque);
+  border-color: var(--destaque);
+}
+
+.tarefa .titulo {
+  flex: 1;
+  min-height: 52px;
+  padding: 8px 6px;
+  text-align: left;
+}
+
+.adiar {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--dica);
+  font-size: 20px;
+}
+
+.feita .marca {
+  display: grid;
+  place-items: center;
+  border-color: var(--destaque);
+  background: var(--destaque);
+  color: var(--texto-destaque);
+  font-size: 14px;
+}
+
+.feita .titulo {
+  padding: 14px 6px;
+  color: var(--dica);
+  text-decoration: line-through;
+}
+
+/* Edição */
+.editando form {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 8px 10px 0;
+}
+
+input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--dica) 40%, transparent);
+  border-radius: 8px;
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+}
+
+.botoes {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.botoes button {
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--destaque);
+  color: var(--texto-destaque);
+}
+
+button.secundario {
+  background: var(--fundo-secao);
+  color: var(--texto);
+}
