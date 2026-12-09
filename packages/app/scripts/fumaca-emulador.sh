@@ -22,20 +22,31 @@ despejar() {
   return 1
 }
 
-# Espera até a tela conter o texto (até ~60 s).
+# Lê o texto da página pelo DevTools do WebView (APK de depuração) em emulador/texto.txt.
+# A árvore do uiautomator nem sempre recebe o que o JavaScript acrescenta à página.
+ler_texto() {
+  local pid
+  pid=$(adb shell pidof "$pacote" | tr -d '') || return 1
+  [ -n "$pid" ] || return 1
+  adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" >/dev/null || return 1
+  node "$(dirname "$0")/texto-webview.mjs" 9222 > emulador/texto.txt 2> emulador/texto-erro.txt
+}
+
+# Espera até o texto da página conter o padrão (até ~60 s).
 esperar() {
   for _ in $(seq 1 30); do
     sleep 2
-    despejar || continue
-    if grep -q 'Não foi possível abrir o banco' emulador/tela.xml; then return 1; fi
-    if grep -q "$1" emulador/tela.xml; then return 0; fi
+    ler_texto || continue
+    if grep -q 'Não foi possível abrir o banco' emulador/texto.txt; then return 1; fi
+    if grep -q "$1" emulador/texto.txt; then return 0; fi
   done
   return 1
 }
 
-# Toca no centro do primeiro elemento cujo nó contém o texto.
+# Toca no centro do primeiro elemento cujo nó contém o texto (tela despejada na hora).
 tocar() {
   local alvo="$1" limites
+  despejar || return 1
   limites=$(grep -o "<node[^>]*${alvo}[^>]*>" emulador/tela.xml | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
   # shellcheck disable=SC2086
   set -- $limites
@@ -50,10 +61,15 @@ abrir() {
 falhar() {
   echo "$1 Veja os artefatos (tela.xml, hoje.png, logcat.txt)."
   echo "Último dump: $(cat emulador/dump.txt 2>/dev/null)"
+  echo "Texto da página: $(cat emulador/texto.txt emulador/texto-erro.txt 2>/dev/null)"
   adb exec-out screencap -p > emulador/hoje.png || true
   adb logcat -d > emulador/logcat.txt || true
   grep -iE 'Capacitor|chromium|Console' emulador/logcat.txt | tail -50 || true
   exit 1
+}
+
+confirmar() {
+  adb shell input keyevent KEYCODE_ENTER
 }
 
 adb install -r "$apk"
@@ -72,10 +88,10 @@ tocar 'class="android.widget.EditText"' || falhar "Campo de captura não encontr
 sleep 1
 adb shell input text "$tarefa"
 sleep 1
-despejar
 tocar 'text="Anotar"' || falhar "Botão Anotar não encontrado."
 esperar 'Criar a tarefa' || falhar "A proposta da captura não apareceu."
-tocar 'text="Confirmar"' || falhar "Botão Confirmar não encontrado."
+# O foco vai para "Confirmar" quando a proposta aparece: Enter confirma.
+confirmar
 esperar 'Tarefa criada.' || falhar "A tarefa não foi criada."
 echo "Tarefa criada pela captura."
 
@@ -91,7 +107,7 @@ compartilhar() {
 }
 compartilhar CompartilhadoQuente
 esperar 'Guardar a ideia.*CompartilhadoQuente' || falhar "Compartilhar com o app aberto não abriu a captura."
-tocar 'text="Confirmar"' || falhar "Botão Confirmar não encontrado."
+confirmar
 esperar 'Ideia guardada.' || falhar "A ideia compartilhada não foi guardada."
 echo "Compartilhar com o app aberto: proposta e ideia guardada."
 

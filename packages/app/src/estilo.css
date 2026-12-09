@@ -439,7 +439,7 @@ a.voltar {
   background: var(--fundo-secao);
 }
 
-.proposta:focus {
+.proposta:focus-within {
   outline: 2px solid var(--destaque);
   outline-offset: 2px;
 }

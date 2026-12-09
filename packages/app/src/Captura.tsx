@@ -30,7 +30,7 @@ export function Captura({
   const [aviso, setAviso] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const cartao = useRef<HTMLElement>(null);
+  const confirmarBotao = useRef<HTMLButtonElement>(null);
 
   function propor(t: string) {
     const limpo = t.slice(0, MAX_TEXTO_CAPTURA).trim();
@@ -47,9 +47,10 @@ export function Captura({
     propor(compartilhado.texto);
   }, [compartilhado]);
 
-  // A proposta aparece: o foco vai para ela, e o TalkBack lê a pergunta.
+  // A proposta aparece: o foco vai para "Confirmar", que o TalkBack lê junto com a pergunta
+  // (aria-describedby); no teclado, Enter de novo confirma.
   useEffect(() => {
-    if (proposta && !editando) cartao.current?.focus();
+    if (proposta && !editando) confirmarBotao.current?.focus();
   }, [proposta, editando]);
 
   useEffect(() => () => clearTimeout(temporizador.current), []);
@@ -109,8 +110,10 @@ export function Captura({
       </form>
 
       {proposta && !editando && (
-        <section class="proposta" ref={cartao} tabIndex={-1} aria-label="Confirmar anotação">
-          <p class="proposta-texto">{descreverProposta(proposta, dia)}</p>
+        <section class="proposta" aria-label="Confirmar anotação">
+          <p class="proposta-texto" id="proposta-pergunta">
+            {descreverProposta(proposta, dia)}
+          </p>
           <div class="botoes">
             <button type="button" class="perigo" onClick={descartar}>
               Descartar
@@ -119,7 +122,14 @@ export function Captura({
             <button type="button" class="secundario" onClick={() => setEditando(true)}>
               Editar
             </button>
-            <button type="button" class="principal" disabled={gravando} onClick={() => void gravar(proposta)}>
+            <button
+              type="button"
+              class="principal"
+              ref={confirmarBotao}
+              aria-describedby="proposta-pergunta"
+              disabled={gravando}
+              onClick={() => void gravar(proposta)}
+            >
               Confirmar
             </button>
           </div>
