@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Nada vai para o backup na nuvem do Google: os dados ficam no aparelho e o backup
+  é o arquivo criptografado do próprio app (#39). A transferência direta entre
+  aparelhos (cabo ou Wi-Fi local, ao trocar de celular) continua permitida.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+</data-extraction-rules>
