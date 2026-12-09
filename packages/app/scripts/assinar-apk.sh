@@ -23,5 +23,13 @@ trap 'rm -f "$alinhado"' EXIT
   --ks-pass env:MYBOARD_KEYSTORE_SENHA --key-pass env:MYBOARD_KEYSTORE_SENHA \
   --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
   --out "$saida" "$alinhado"
-"$ferramentas/apksigner" verify --print-certs "$saida" |
-  sed -n 's/^Signer #1 certificate SHA-256 digest: //p'
+# Imprime a impressão digital SHA-256 do certificado; o formato da linha muda entre versões
+# do apksigner ("Signer #1 ..." ou "Signer (minSdkVersion=...) ...").
+certificados="$("$ferramentas/apksigner" verify --print-certs "$saida")"
+digital="$(sed -n 's/^Signer[^:]*certificate SHA-256 digest: //p' <<<"$certificados" | sort -u)"
+if ! [[ "$digital" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "Não consegui ler um único certificado do APK assinado:" >&2
+  echo "$certificados" >&2
+  exit 1
+fi
+echo "$digital"
