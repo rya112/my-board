@@ -573,3 +573,28 @@ fieldset.tipo label {
   background: var(--destaque);
   color: var(--texto-destaque);
 }
+
+/* Backup */
+.lembrete-backup {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--fundo-secao);
+  font-size: 14px;
+}
+
+.lembrete-backup a {
+  color: var(--destaque);
+  font-weight: 600;
+}
+
+.opcao {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+}
+
+.backup .config-avisos + .config-avisos {
+  margin-top: 8px;
+}

@@ -19,7 +19,7 @@ Não existe "modo avançado" com servidor: o código do servidor e do bot sai do
 | Lembretes | Notificações agendadas no próprio celular, sem serviço de push ([avisos](avisos.md)) |
 | Captura | Regras locais; IA opcional com a chave da própria pessoa |
 | Agenda | Calendário do aparelho (as contas que o celular já sincroniza), sem OAuth |
-| Backup | Arquivo criptografado com senha, guardado onde a pessoa quiser |
+| Backup | Arquivo criptografado com senha, guardado onde a pessoa quiser ([backup](backup.md)) |
 | Distribuição | APK assinado no GitHub Releases; F-Droid e Play Store depois |
 | Vários aparelhos e família | Depois: sincronização com criptografia de ponta a ponta |
 

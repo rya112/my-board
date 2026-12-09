@@ -7,6 +7,7 @@ import { App, type DaNotificacao } from './App.tsx';
 import { Avisos, type Permissoes } from './Avisos.tsx';
 import { executarAcao } from './avisos/acoes.ts';
 import type { AcaoDeAviso } from './avisos/notificacoes.ts';
+import { Backup } from './Backup.tsx';
 import type { Compartilhado } from './Captura.tsx';
 import { ouvirCompartilhamentos } from './compartilhar.ts';
 import { type Dados, dadosDoRepositorio, dadosEmMemoria, tarefasDeExemplo } from './dados.ts';
@@ -37,13 +38,19 @@ async function abrirDados(): Promise<Abertos> {
   if (!Capacitor.isNativePlatform()) {
     return { dados: dadosEmMemoria(diaDeHoje, tarefasDeExemplo(diaDeHoje())), permissoes: null };
   }
-  const [{ abrirBancoDoAparelho }, { criarRepositorioTarefas }, { criarRepositorioIdeias }, { criarRepositorioConfiguracoes }] =
-    await Promise.all([
-      import('./banco/capacitor.ts'),
-      import('./banco/tarefas.ts'),
-      import('./banco/ideias.ts'),
-      import('./banco/configuracoes.ts'),
-    ]);
+  const [
+    { abrirBancoDoAparelho },
+    { criarRepositorioTarefas },
+    { criarRepositorioIdeias },
+    { criarRepositorioConfiguracoes },
+    { exportarBanco, restaurarBanco },
+  ] = await Promise.all([
+    import('./banco/capacitor.ts'),
+    import('./banco/tarefas.ts'),
+    import('./banco/ideias.ts'),
+    import('./banco/configuracoes.ts'),
+    import('./banco/backup.ts'),
+  ]);
   const [aparelho, { coalescer, comReagendamento, reagendar }] = await Promise.all([
     import('./avisos/aparelho.ts'),
     import('./avisos/reagendar.ts'),
@@ -55,6 +62,7 @@ async function abrirDados(): Promise<Abertos> {
       tarefas: criarRepositorioTarefas(banco, relogio),
       ideias: criarRepositorioIdeias(banco, relogio),
       configuracoes: criarRepositorioConfiguracoes(banco, relogio),
+      backup: { exportar: () => exportarBanco(banco, new Date()), restaurar: (c) => restaurarBanco(banco, c) },
     },
     diaDeHoje,
   );
@@ -144,6 +152,7 @@ function Raiz() {
   if (!dados) return <main class="aviso">Carregando…</main>;
   if (rota === '#ideias') return <Ideias dados={dados} />;
   if (rota === '#avisos') return <Avisos dados={dados} permissoes={abertos?.permissoes ?? null} />;
+  if (rota === '#backup') return <Backup dados={dados} />;
   return <App dados={dados} compartilhado={compartilhado} notificacao={notificacao} />;
 }
 
