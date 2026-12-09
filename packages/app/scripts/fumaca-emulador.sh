@@ -12,8 +12,14 @@ tarefa=TarefaDoEmulador
 mkdir -p emulador
 
 # Despeja a tela em emulador/tela.xml; devolve erro se não conseguir.
+# Guarda a última mensagem de erro do dump em emulador/dump.txt.
 despejar() {
-  adb shell uiautomator dump /sdcard/tela.xml >/dev/null 2>&1 && adb shell cat /sdcard/tela.xml > emulador/tela.xml
+  adb shell rm -f /sdcard/tela.xml >/dev/null 2>&1 || true
+  if adb shell uiautomator dump /sdcard/tela.xml > emulador/dump.txt 2>&1     && adb shell cat /sdcard/tela.xml > emulador/tela.xml.novo     && grep -q '<hierarchy' emulador/tela.xml.novo; then
+    mv emulador/tela.xml.novo emulador/tela.xml
+    return 0
+  fi
+  return 1
 }
 
 # Espera até a tela conter o texto (até ~60 s).
@@ -43,6 +49,7 @@ abrir() {
 
 falhar() {
   echo "$1 Veja os artefatos (tela.xml, hoje.png, logcat.txt)."
+  echo "Último dump: $(cat emulador/dump.txt 2>/dev/null)"
   adb exec-out screencap -p > emulador/hoje.png || true
   adb logcat -d > emulador/logcat.txt || true
   grep -iE 'Capacitor|chromium|Console' emulador/logcat.txt | tail -50 || true
