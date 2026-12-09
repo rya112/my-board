@@ -198,7 +198,7 @@ echo "Concluir pela notificação: tarefa concluída."
 # Backup (#39): cria com senha, a tela de compartilhar do Android abre com o arquivo, e o
 # arquivo no cache do app está cifrado (o depurável permite ler pelo run-as).
 js 'location.hash = "#backup"' >/dev/null || falhar "Não deu para abrir a tela Backup."
-esperar 'Fazer backup' || falhar "A tela Backup não apareceu."
+esperar 'Criar backup' || falhar "A tela Backup não apareceu."
 senhas='(() => {
   for (const id of ["backup-senha", "backup-senha-repetida"]) {
     const e = document.getElementById(id);
