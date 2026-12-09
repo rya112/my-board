@@ -1,16 +1,10 @@
-import { diaCurto, diaNoFuso } from '@my-board/core';
-import { useEffect, useMemo, useState } from 'preact/hooks';
-import { type Dados, dadosEmMemoria, tarefasDeExemplo } from './dados.ts';
+import { diaCurto } from '@my-board/core';
+import { useEffect, useState } from 'preact/hooks';
+import type { Dados } from './dados.ts';
 import { adiarLocal, concluirLocal, editarLocal, progresso, separar } from './estado.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
 
-/** O dia de hoje no fuso do próprio aparelho. */
-function diaDeHoje(): string {
-  return diaNoFuso(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
-}
-
-export function App({ dados: recebidos }: { dados?: Dados }) {
-  const dados = useMemo(() => recebidos ?? dadosEmMemoria(diaDeHoje, tarefasDeExemplo(diaDeHoje())), [recebidos]);
+export function App({ dados }: { dados: Dados }) {
   const [hoje, setHoje] = useState<Hoje | null>(null);
   const [erro, setErro] = useState(false);
 

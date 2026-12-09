@@ -1,9 +1,9 @@
-import { somarDias } from '@my-board/core';
+import { type RepositorioTarefas, somarDias } from '@my-board/core';
 import type { Hoje, Tarefa } from './tipos.ts';
 
 /**
- * Onde o app guarda as tarefas. Hoje só existe a versão em memória, com exemplos;
- * a versão em SQLite, dentro do aparelho, chega com o banco local.
+ * O que a tela Hoje usa. No aparelho, vem do SQLite (`dadosDoRepositorio`); no navegador,
+ * durante o desenvolvimento, de uma lista em memória com exemplos.
  */
 export interface Dados {
   hoje(): Promise<Hoje>;
@@ -65,4 +65,21 @@ export function tarefasDeExemplo(dia: string): Tarefa[] {
     { id: 'exemplo-3', titulo: 'Revisar a semana', esforco: 'M', prazo: dia },
     { id: 'exemplo-4', titulo: 'Ler um capítulo', esforco: 'P', prazo: null },
   ];
+}
+
+/** A tela Hoje sobre o repositório do banco. Ação sobre tarefa que já não está aberta é erro: a tela recarrega. */
+export function dadosDoRepositorio(repo: RepositorioTarefas, dia: () => string): Dados {
+  async function exigir<T>(resultado: Promise<T | null>, id: string): Promise<void> {
+    if ((await resultado) === null) throw new Error(`tarefa não está aberta: ${id}`);
+  }
+  return {
+    async hoje() {
+      const hoje = dia();
+      const [{ abertas, semPrazo }, feitas] = await Promise.all([repo.doDia(hoje), repo.feitasNoDia(hoje)]);
+      return { dia: hoje, abertas, feitas, semPrazo };
+    },
+    concluir: (id) => exigir(repo.concluir(id), id),
+    adiar: (id, prazo) => exigir(repo.adiar(id, prazo ?? somarDias(dia(), 1)), id),
+    editar: (id, mudancas) => exigir(repo.editar(id, mudancas), id),
+  };
 }

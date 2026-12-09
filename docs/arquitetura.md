@@ -34,6 +34,12 @@ Não existe "modo avançado" com servidor: o código do servidor e do bot sai do
 
 O backup automático do Android (que copia dados de apps para o Google Drive sem criptografia de ponta a ponta) fica desligado para o app.
 
+## Banco do aparelho
+
+SQLite pelo plugin `@capacitor-community/sqlite`, com migrações versionadas em `PRAGMA user_version` (`packages/app/src/banco/migracoes.ts`). O mesmo código roda nos testes sobre o `node:sqlite`.
+
+**Sem SQLCipher por enquanto.** Os dados ficam na área privada do app, que nenhum outro app lê e que o Android criptografa com a chave do aparelho (file-based encryption, obrigatória desde o Android 10). Com o backup na nuvem desligado, a criptografia própria protegeria só contra quem já tem o celular desbloqueado com acesso de root, ao custo de mais uma chave para guardar e recuperar. Volta à mesa se a sincronização (#42) ou um caso concreto pedir.
+
 ## Princípios
 
 Lições de agentes pessoais na nuvem, como o Muse da Meta (VM na nuvem do fornecedor, treino ligado por padrão, ações em massa e "sempre permitir" causando incidentes):

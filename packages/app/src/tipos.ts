@@ -1,12 +1,6 @@
-import type { Esforco } from '@my-board/core';
+import type { TarefaResumo } from '@my-board/core';
 
-export interface Tarefa {
-  readonly id: string;
-  readonly titulo: string;
-  readonly esforco: Esforco;
-  /** 'AAAA-MM-DD', ou `null` para tarefa sem prazo. */
-  readonly prazo: string | null;
-}
+export type Tarefa = TarefaResumo;
 
 export interface Hoje {
   /** 'AAAA-MM-DD' no fuso do aparelho. */
