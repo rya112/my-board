@@ -159,7 +159,9 @@ function Raiz() {
   if (rota === '#avisos') return <Avisos dados={dados} permissoes={abertos?.permissoes ?? null} />;
   if (rota === '#backup') return <Backup dados={dados} />;
   if (rota === '#ia') return <Ia dados={dados} ia={ia} />;
-  return <App dados={dados} ia={ia} compartilhado={compartilhado} notificacao={notificacao} />;
+  return (
+    <App dados={dados} ia={ia} compartilhado={compartilhado} compartilhadoUsado={() => setCompartilhado(null)} notificacao={notificacao} />
+  );
 }
 
 const raiz = document.getElementById('app');

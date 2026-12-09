@@ -28,11 +28,17 @@ export function Captura({
   dia,
   confirmar,
   compartilhado,
+  compartilhadoUsado,
   interpretar = interpretarLocal,
 }: {
   dia: string;
   confirmar(proposta: Proposta): Promise<boolean>;
   compartilhado?: Compartilhado | null;
+  /**
+   * Avisa que o texto compartilhado já virou proposta: quem guarda o texto o esquece, para
+   * ele não voltar (nem ir de novo para a IA) quando a tela Hoje abrir outra vez.
+   */
+  compartilhadoUsado?: () => void;
   /** Texto → proposta (com a IA, se ligada; src/ia.ts). */
   interpretar?: (texto: string, dia: string) => Promise<Interpretacao | null>;
 }) {
@@ -73,6 +79,7 @@ export function Captura({
     if (!compartilhado) return;
     setTexto(compartilhado.texto.slice(0, MAX_TEXTO_CAPTURA));
     void propor(compartilhado.texto);
+    compartilhadoUsado?.();
   }, [compartilhado]);
 
   // A proposta aparece: o foco vai para "Confirmar", que o TalkBack lê junto com a pergunta

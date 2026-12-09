@@ -40,12 +40,14 @@ export function App({
   dados,
   ia = semIa,
   compartilhado,
+  compartilhadoUsado,
   notificacao,
 }: {
   dados: Dados;
   /** A IA da captura (#41); sem ela, só as regras do aparelho. */
   ia?: Ia;
   compartilhado?: Compartilhado | null;
+  compartilhadoUsado?: () => void;
   notificacao?: DaNotificacao | null;
 }) {
   const [hoje, setHoje] = useState<Hoje | null>(null);
@@ -185,6 +187,7 @@ export function App({
         dia={hoje.dia}
         confirmar={confirmar}
         compartilhado={compartilhado}
+        {...(compartilhadoUsado ? { compartilhadoUsado } : {})}
         interpretar={(texto, dia) => interpretarCaptura(texto, dia, ia, dados)}
       />
       {erro && (
