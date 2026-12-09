@@ -26,7 +26,9 @@ export function Diagnostico() {
         ← Hoje
       </a>
       <h1>Diagnóstico</h1>
-      <p class="dica">{plataforma()}</p>
+      <p class="dica">
+        {plataforma()} · {__BUILD__}
+      </p>
       <ul>
         {TESTES.map(({ nome, rodar: teste }) => {
           const r = resultados[nome];

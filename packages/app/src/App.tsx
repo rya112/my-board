@@ -78,7 +78,7 @@ export function App({ dados }: { dados: Dados }) {
       )}
       {hoje.semPrazo > 0 && <p class="dica">Sem prazo: {hoje.semPrazo}</p>}
       <p class="rodape">
-        <a href="#diagnostico">Diagnóstico</a>
+        <a href="#diagnostico">Diagnóstico</a> · {__BUILD__}
       </p>
     </main>
   );
