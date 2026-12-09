@@ -38,7 +38,7 @@ Uma verificação automática, que a pessoa ligaria se quisesse, pode vir junto 
 
 ## Quem usava o APK de teste
 
-O APK dos PRs (artefato `my-board-debug-apk` do CI) é assinado com uma chave de depuração. O Android não instala o APK publicado por cima dele. Para trocar sem perder nada:
+O APK dos PRs (artefato `my-board-debug-apk` do CI) é assinado com uma chave de depuração fixa, guardada no segredo `MYBOARD_DEBUG_KEYSTORE_B64` (criado por `scripts/criar-chave-de-depuracao.sh`). Por isso o APK de um PR instala por cima do de outro. O APK publicado usa outra chave, e o Android não o instala por cima do de teste. Para trocar sem perder nada:
 
 1. No app de teste, faça um backup em **💾 Backup** e guarde o arquivo fora do app.
 2. Desinstale o app de teste.
