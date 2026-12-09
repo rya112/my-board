@@ -60,7 +60,7 @@ export function coalescer(tarefa: () => Promise<unknown>, falhou: (e: unknown) =
   return disparar;
 }
 
-const MUDAM_TAREFAS = ['criar', 'concluir', 'adiar', 'editar', 'remover', 'reabrir', 'confirmar', 'salvarAvisos'] as const;
+const MUDAM_TAREFAS = ['criar', 'concluir', 'adiar', 'editar', 'remover', 'reabrir', 'confirmar', 'salvarAvisos', 'restaurar'] as const;
 
 /** Os mesmos dados, mas cada mudança em tarefas ou nos avisos dispara `reagendar` (sem esperar). */
 export function comReagendamento(dados: Dados, disparar: () => void): Dados {

@@ -1,4 +1,4 @@
-import { type Proposta, somarDias } from '@my-board/core';
+import { type ConfigBackup, lembrarBackup, type Proposta, somarDias } from '@my-board/core';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ResultadoDaAcao } from './avisos/acoes.ts';
 import { Captura, type Compartilhado } from './Captura.tsx';
@@ -32,6 +32,7 @@ export function App({
   notificacao?: DaNotificacao | null;
 }) {
   const [hoje, setHoje] = useState<Hoje | null>(null);
+  const [backup, setBackup] = useState<ConfigBackup | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null);
   // Ação em lote pedida pela notificação, esperando o "sim" da pessoa.
@@ -48,6 +49,7 @@ export function App({
 
   useEffect(() => {
     void carregar();
+    dados.configBackup().then(setBackup, () => setBackup(null));
     return () => clearTimeout(temporizador.current);
   }, [dados]);
 
@@ -156,6 +158,8 @@ export function App({
 
   const { atrasadas, deHoje } = separar(hoje);
   const acaoDesfazer = desfazer?.acao;
+  const temDados = !vazio(hoje) || hoje.feitas.length > 0;
+  const semBackup = backup ? lembrarBackup(backup, hoje.dia, temDados) : null;
   const confirmarLote = lote?.confirmar;
   return (
     <main>
@@ -164,6 +168,11 @@ export function App({
       {erro && (
         <p class="erro" role="alert">
           {erro}
+        </p>
+      )}
+      {semBackup !== null && (
+        <p class="lembrete-backup">
+          {backup?.ultimo ? `Faz ${semBackup} dias do último backup.` : 'Você ainda não fez backup.'} <a href="#backup">Fazer backup</a>
         </p>
       )}
       {vazio(hoje) ? (
@@ -177,7 +186,7 @@ export function App({
       <Secao titulo="Próximas" tarefas={hoje.proximas} dia={hoje.dia} acoes={acoes} recolhida />
       <Secao titulo="Sem prazo" tarefas={hoje.semPrazo} dia={hoje.dia} acoes={acoes} recolhida />
       <p class="rodape">
-        <a href="#avisos">🔔 Avisos</a> · <a href="#diagnostico">Diagnóstico</a> · {__BUILD__}
+        <a href="#avisos">🔔 Avisos</a> · <a href="#backup">💾 Backup</a> · <a href="#diagnostico">Diagnóstico</a> · {__BUILD__}
       </p>
       {lote && confirmarLote ? (
         <BarraConfirmar

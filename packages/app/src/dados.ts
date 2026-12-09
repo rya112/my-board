@@ -1,8 +1,12 @@
 import {
   AVISOS_PADRAO,
   type ConfigAvisos,
+  type ConfigBackup,
+  type ConteudoBackup,
   type Ideia,
+  type LinhaBackup,
   lerConfigAvisos,
+  lerConfigBackup,
   type Proposta,
   type RepositorioIdeias,
   type RepositorioTarefas,
@@ -10,6 +14,7 @@ import {
   validarConfigAvisos,
 } from '@my-board/core';
 import type { RepositorioConfiguracoes } from './banco/configuracoes.ts';
+import { MIGRACOES } from './banco/migracoes.ts';
 import { tarefaDaProposta } from './captura.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
 
@@ -38,10 +43,29 @@ export interface Dados {
   avisos(): Promise<ConfigAvisos>;
   /** Recusa (com a mensagem para a tela) uma configuração inválida. */
   salvarAvisos(config: ConfigAvisos): Promise<void>;
+  /** Backup (#39): todas as tabelas, para cifrar e guardar. */
+  exportar(): Promise<ConteudoBackup>;
+  /** Troca tudo pelo conteúdo do backup; se algo for recusado, nada muda. */
+  restaurar(conteudo: ConteudoBackup): Promise<void>;
+  /** Lembrete e data do último backup; na primeira leitura, marca o começo da contagem. */
+  configBackup(): Promise<ConfigBackup>;
+  salvarConfigBackup(config: ConfigBackup): Promise<void>;
 }
 
-/** Chave da configuração dos avisos na tabela `configuracoes`. */
+/** Chaves na tabela `configuracoes`. */
 export const CHAVE_AVISOS = 'avisos';
+export const CHAVE_BACKUP = 'backup';
+
+const ESQUEMA_ATUAL = MIGRACOES.length;
+
+function exigirEsquema(conteudo: ConteudoBackup): void {
+  if (conteudo.esquema > ESQUEMA_ATUAL) {
+    throw new Error('Este backup foi feito por uma versão mais nova do My Board. Atualize o app para restaurar.');
+  }
+  if (conteudo.esquema < ESQUEMA_ATUAL) {
+    throw new Error(`Este backup usa o banco na versão ${conteudo.esquema}, que este app ainda não sabe converter.`);
+  }
+}
 
 function exigirConfigValida(config: ConfigAvisos): void {
   const erro = validarConfigAvisos(config);
@@ -61,8 +85,9 @@ const porPrazo = (a: Tarefa, b: Tarefa) => (a.prazo ?? '').localeCompare(b.prazo
 /** Tarefas em memória: somem ao fechar o app. `dia` diz que dia é hoje. */
 export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = []): Dados {
   const registros = new Map<string, Registro>(iniciais.map((t) => [t.id, { tarefa: t, estado: 'aberta', feitaEm: null }]));
-  const listaIdeias: Ideia[] = [];
+  let listaIdeias: Ideia[] = [];
   let avisos = AVISOS_PADRAO;
+  let backup: ConfigBackup | null = null;
   let contador = 0;
 
   function aberta(id: string): Registro {
@@ -105,6 +130,77 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
     async salvarAvisos(config) {
       exigirConfigValida(config);
       avisos = config;
+    },
+    async configBackup() {
+      backup ??= { ...lerConfigBackup(undefined), desde: dia() };
+      return backup;
+    },
+    async salvarConfigBackup(config) {
+      backup = config;
+    },
+    // No navegador, o mesmo formato do banco, para testar o backup de ponta a ponta.
+    async exportar() {
+      const agora = new Date().toISOString();
+      const tarefas: LinhaBackup[] = [];
+      const conclusoes: LinhaBackup[] = [];
+      for (const r of registros.values()) {
+        const t = r.tarefa;
+        tarefas.push({
+          id: t.id,
+          titulo: t.titulo,
+          esforco: t.esforco,
+          prazo: t.prazo,
+          estado: r.estado,
+          criada_em: agora,
+          atualizada_em: agora,
+        });
+        if (r.estado === 'concluida' && r.feitaEm) {
+          conclusoes.push({ id: `c-${t.id}`, tarefa_id: t.id, dia: r.feitaEm, tipo: 'concluida', registrada_em: agora });
+        }
+      }
+      const configuracoes: LinhaBackup[] = [{ chave: CHAVE_AVISOS, valor: JSON.stringify(avisos), atualizada_em: agora }];
+      if (backup) configuracoes.push({ chave: CHAVE_BACKUP, valor: JSON.stringify(backup), atualizada_em: agora });
+      return {
+        app: 'my-board',
+        esquema: ESQUEMA_ATUAL,
+        exportadoEm: agora,
+        tabelas: {
+          tarefas,
+          conclusoes,
+          ideias: listaIdeias.map((i) => ({ id: i.id, texto: i.texto, origem: 'manual', criada_em: i.criadaEm })),
+          configuracoes,
+        },
+      };
+    },
+    async restaurar(conteudo) {
+      exigirEsquema(conteudo);
+      const texto = (v: unknown, campo: string) => {
+        if (typeof v !== 'string') throw new Error(`Campo inválido no backup: ${campo}.`);
+        return v;
+      };
+      const feitas = new Map<string, string | null>();
+      for (const c of conteudo.tabelas.conclusoes ?? []) {
+        feitas.set(texto(c.tarefa_id, 'tarefa_id'), c.tipo === 'desfeita' ? null : texto(c.dia, 'dia'));
+      }
+      const novos = new Map<string, Registro>();
+      for (const t of conteudo.tabelas.tarefas ?? []) {
+        const id = texto(t.id, 'id');
+        const estado = texto(t.estado ?? 'aberta', 'estado') as Estado;
+        const esforco = texto(t.esforco ?? 'M', 'esforco') as Tarefa['esforco'];
+        const prazo = t.prazo === null || t.prazo === undefined ? null : texto(t.prazo, 'prazo');
+        novos.set(id, { tarefa: { id, titulo: texto(t.titulo, 'titulo'), esforco, prazo }, estado, feitaEm: feitas.get(id) ?? null });
+      }
+      const novasIdeias = (conteudo.tabelas.ideias ?? []).map((i) => ({
+        id: texto(i.id, 'id'),
+        texto: texto(i.texto, 'texto'),
+        criadaEm: texto(i.criada_em, 'criada_em'),
+      }));
+      const config = new Map((conteudo.tabelas.configuracoes ?? []).map((c) => [c.chave, JSON.parse(texto(c.valor, 'valor')) as unknown]));
+      registros.clear();
+      for (const [id, r] of novos) registros.set(id, r);
+      listaIdeias = novasIdeias;
+      avisos = lerConfigAvisos(config.get(CHAVE_AVISOS));
+      backup = config.has(CHAVE_BACKUP) ? lerConfigBackup(config.get(CHAVE_BACKUP)) : null;
     },
     async removerIdeia(id) {
       const i = listaIdeias.findIndex((x) => x.id === id);
@@ -153,7 +249,14 @@ export function dadosDoRepositorio(
     tarefas: repo,
     ideias,
     configuracoes,
-  }: { tarefas: RepositorioTarefas; ideias: RepositorioIdeias; configuracoes: RepositorioConfiguracoes },
+    backup,
+  }: {
+    tarefas: RepositorioTarefas;
+    ideias: RepositorioIdeias;
+    configuracoes: RepositorioConfiguracoes;
+    /** Exportar e restaurar o banco inteiro (banco/backup.ts). */
+    backup: { exportar(): Promise<ConteudoBackup>; restaurar(conteudo: ConteudoBackup): Promise<void> };
+  },
   dia: () => string,
 ): Dados {
   async function exigir<T>(resultado: Promise<T | null>, id: string): Promise<void> {
@@ -186,5 +289,16 @@ export function dadosDoRepositorio(
       exigirConfigValida(config);
       await configuracoes.gravar(CHAVE_AVISOS, config);
     },
+    exportar: () => backup.exportar(),
+    restaurar: (conteudo) => backup.restaurar(conteudo),
+    async configBackup() {
+      const gravado = await configuracoes.ler(CHAVE_BACKUP);
+      const config = lerConfigBackup(gravado);
+      if (config.desde) return config;
+      const comInicio = { ...config, desde: dia() };
+      await configuracoes.gravar(CHAVE_BACKUP, comInicio);
+      return comInicio;
+    },
+    salvarConfigBackup: (config) => configuracoes.gravar(CHAVE_BACKUP, config),
   };
 }

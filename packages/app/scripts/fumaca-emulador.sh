@@ -5,7 +5,8 @@
 # 2. cria uma tarefa digitando, como uma pessoa faria;
 # 3. fecha o app de vez, abre de novo e confere que a tarefa continua lá (gravou no SQLite);
 # 4. compartilha texto de outro app, com o app aberto e com o app fechado;
-# 5. liga os avisos, espera o check-in sair e toca em "Concluir" com o app fechado.
+# 5. liga os avisos, espera o check-in sair e toca em "Concluir" com o app fechado;
+# 6. cria um backup e confere que o arquivo sai cifrado pela tela de compartilhar.
 set -euo pipefail
 
 apk="$1"
@@ -193,6 +194,40 @@ sleep 2
 tocar 'content-desc="Concluir"' || falhar "Botão Concluir da notificação não encontrado."
 esperar "Concluída: $tarefa" || falhar "Concluir pela notificação não concluiu a tarefa."
 echo "Concluir pela notificação: tarefa concluída."
+
+# Backup (#39): cria com senha, a tela de compartilhar do Android abre com o arquivo, e o
+# arquivo no cache do app está cifrado (o depurável permite ler pelo run-as).
+js 'location.hash = "#backup"' >/dev/null || falhar "Não deu para abrir a tela Backup."
+esperar 'Criar backup' || falhar "A tela Backup não apareceu."
+senhas='(() => {
+  for (const id of ["backup-senha", "backup-senha-repetida"]) {
+    const e = document.getElementById(id);
+    e.value = "senha do emulador";
+    e.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Criar backup").scrollIntoView({ block: "center" });
+  return "ok";
+})()'
+js "$senhas" >/dev/null || falhar "Não deu para preencher a senha do backup."
+tocar 'text="Criar backup"' || falhar "Botão Criar backup não encontrado."
+escolha=false
+for _ in $(seq 1 30); do
+  if grep -qiE 'mCurrentFocus=.*(Chooser|Resolver)' <<<"$(adb shell dumpsys window)"; then
+    escolha=true
+    break
+  fi
+  sleep 1
+done
+$escolha || falhar "A tela de compartilhar do backup não abriu."
+arquivos=$(adb shell run-as "$pacote" ls cache/backup | tr -d '\r')
+grep -qE '^my-board-[0-9]{4}-[0-9]{2}-[0-9]{2}\.myboard$' <<<"$arquivos" || falhar "Arquivo do backup não encontrado no cache: $arquivos"
+nome=$(head -1 <<<"$arquivos")
+adb shell run-as "$pacote" cat "cache/backup/$nome" > emulador/backup.myboard
+grep -q '"formato": "my-board-backup"' emulador/backup.myboard || falhar "O arquivo do backup não tem o cabeçalho esperado."
+if grep -q "$tarefa" emulador/backup.myboard; then falhar "O arquivo do backup tem texto em claro."; fi
+adb shell input keyevent KEYCODE_BACK
+esperar 'Backup criado.' || falhar "O app não confirmou o backup."
+echo "Backup: arquivo cifrado entregue à tela de compartilhar."
 
 adb exec-out screencap -p > emulador/hoje.png || true
 adb logcat -d > emulador/logcat.txt || true
