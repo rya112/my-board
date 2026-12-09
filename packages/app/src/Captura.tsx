@@ -1,5 +1,6 @@
 import { descreverProposta, MAX_TITULO, type Proposta, propostaSimples, validarProposta } from '@my-board/core';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Interpretacao } from './ia.ts';
 
 /** Texto que chegou de outro app pelo "Compartilhar". `n` muda a cada envio, mesmo com o mesmo texto. */
 export interface Compartilhado {
@@ -10,6 +11,14 @@ export interface Compartilhado {
 /** Quanto texto a captura aceita de uma vez (o resto de um compartilhamento grande é cortado). */
 export const MAX_TEXTO_CAPTURA = 1000;
 const TEMPO_AVISO_MS = 4000;
+/** Aviso de que a IA não respondeu: mais tempo, porque explica o motivo. */
+const TEMPO_AVISO_IA_MS = 8000;
+
+/** Sem IA: só as regras do aparelho. */
+async function interpretarLocal(texto: string, dia: string): Promise<Interpretacao | null> {
+  const r = validarProposta(propostaSimples(texto, dia));
+  return r.ok ? { proposta: r.proposta, daIa: false, aviso: null } : null;
+}
 
 /**
  * Captura: a pessoa escreve do jeito que fala ("pagar IPVA sexta"), o app propõe
@@ -19,32 +28,51 @@ export function Captura({
   dia,
   confirmar,
   compartilhado,
+  interpretar = interpretarLocal,
 }: {
   dia: string;
   confirmar(proposta: Proposta): Promise<boolean>;
   compartilhado?: Compartilhado | null;
+  /** Texto → proposta (com a IA, se ligada; src/ia.ts). */
+  interpretar?: (texto: string, dia: string) => Promise<Interpretacao | null>;
 }) {
   const [texto, setTexto] = useState('');
   const [proposta, setProposta] = useState<Proposta | null>(null);
   const [editando, setEditando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
+  const [pensando, setPensando] = useState(false);
+  const [daIa, setDaIa] = useState(false);
+  // Cada pedido ganha um número; a resposta de um pedido antigo (o texto mudou) é ignorada.
+  const pedido = useRef(0);
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const confirmarBotao = useRef<HTMLButtonElement>(null);
 
-  function propor(t: string) {
+  async function propor(t: string) {
     const limpo = t.slice(0, MAX_TEXTO_CAPTURA).trim();
     if (!limpo) return;
-    const r = validarProposta(propostaSimples(limpo, dia));
-    if (!r.ok) return;
-    setProposta(r.proposta);
+    const n = ++pedido.current;
+    setProposta(null);
     setEditando(false);
+    setPensando(true);
+    let r: Interpretacao | null;
+    try {
+      r = await interpretar(limpo, dia);
+    } catch {
+      r = await interpretarLocal(limpo, dia);
+    }
+    if (n !== pedido.current) return;
+    setPensando(false);
+    if (!r) return;
+    setProposta(r.proposta);
+    setDaIa(r.daIa);
+    if (r.aviso) avisar(r.aviso, TEMPO_AVISO_IA_MS);
   }
 
   useEffect(() => {
     if (!compartilhado) return;
     setTexto(compartilhado.texto.slice(0, MAX_TEXTO_CAPTURA));
-    propor(compartilhado.texto);
+    void propor(compartilhado.texto);
   }, [compartilhado]);
 
   // A proposta aparece: o foco vai para "Confirmar", que o TalkBack lê junto com a pergunta
@@ -55,10 +83,10 @@ export function Captura({
 
   useEffect(() => () => clearTimeout(temporizador.current), []);
 
-  function avisar(mensagem: string) {
+  function avisar(mensagem: string, tempo = TEMPO_AVISO_MS) {
     clearTimeout(temporizador.current);
     setAviso(mensagem);
-    temporizador.current = setTimeout(() => setAviso(null), TEMPO_AVISO_MS);
+    temporizador.current = setTimeout(() => setAviso(null), tempo);
   }
 
   async function gravar(p: Proposta) {
@@ -84,7 +112,7 @@ export function Captura({
         class="nova"
         onSubmit={(e) => {
           e.preventDefault();
-          propor(texto);
+          void propor(texto);
         }}
       >
         <label class="oculto" for="captura-texto">
@@ -101,16 +129,21 @@ export function Captura({
             onInput={(e) => {
               setTexto(e.currentTarget.value);
               setProposta(null);
+              pedido.current++;
+              setPensando(false);
             }}
           />
-          <button type="submit" class="principal" disabled={!texto.trim()}>
+          <button type="submit" class="principal" disabled={!texto.trim() || pensando}>
             Anotar
           </button>
         </div>
       </form>
 
+      {pensando && <p class="dica">Perguntando à IA…</p>}
+
       {proposta && !editando && (
         <section class="proposta" aria-label="Confirmar anotação">
+          {daIa && <p class="origem-proposta">✨ Proposta da IA. Confira antes de confirmar.</p>}
           <p class="proposta-texto" id="proposta-pergunta">
             {descreverProposta(proposta, dia)}
           </p>

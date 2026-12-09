@@ -2,16 +2,21 @@ import {
   AVISOS_PADRAO,
   type ConfigAvisos,
   type ConfigBackup,
+  type ConfigIa,
   type ConteudoBackup,
   type Ideia,
   type LinhaBackup,
   lerConfigAvisos,
   lerConfigBackup,
+  lerConfigIa,
   type Proposta,
+  pedidosHoje,
   type RepositorioIdeias,
   type RepositorioTarefas,
   somarDias,
+  somarPedido,
   validarConfigAvisos,
+  validarConfigIa,
 } from '@my-board/core';
 import type { RepositorioConfiguracoes } from './banco/configuracoes.ts';
 import { MIGRACOES } from './banco/migracoes.ts';
@@ -50,11 +55,19 @@ export interface Dados {
   /** Lembrete e data do último backup; na primeira leitura, marca o começo da contagem. */
   configBackup(): Promise<ConfigBackup>;
   salvarConfigBackup(config: ConfigBackup): Promise<void>;
+  /** Captura com IA (#41): ligada e limite diário. A chave não fica aqui, fica no cofre do Android. */
+  configIa(): Promise<ConfigIa>;
+  /** Recusa (com a mensagem para a tela) um limite inválido. */
+  salvarConfigIa(config: ConfigIa): Promise<void>;
+  pedidosIaHoje(): Promise<number>;
+  registrarPedidoIa(): Promise<void>;
 }
 
 /** Chaves na tabela `configuracoes`. */
 export const CHAVE_AVISOS = 'avisos';
 export const CHAVE_BACKUP = 'backup';
+export const CHAVE_IA = 'ia';
+export const CHAVE_USO_IA = 'ia-uso';
 
 const ESQUEMA_ATUAL = MIGRACOES.length;
 
@@ -69,6 +82,11 @@ function exigirEsquema(conteudo: ConteudoBackup): void {
 
 function exigirConfigValida(config: ConfigAvisos): void {
   const erro = validarConfigAvisos(config);
+  if (erro) throw new Error(erro);
+}
+
+function exigirConfigIaValida(config: ConfigIa): void {
+  const erro = validarConfigIa(config);
   if (erro) throw new Error(erro);
 }
 
@@ -88,6 +106,8 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
   let listaIdeias: Ideia[] = [];
   let avisos = AVISOS_PADRAO;
   let backup: ConfigBackup | null = null;
+  let ia = lerConfigIa(undefined);
+  let usoIa: unknown;
   let contador = 0;
 
   function aberta(id: string): Registro {
@@ -138,6 +158,19 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
     async salvarConfigBackup(config) {
       backup = config;
     },
+    async configIa() {
+      return ia;
+    },
+    async salvarConfigIa(config) {
+      exigirConfigIaValida(config);
+      ia = config;
+    },
+    async pedidosIaHoje() {
+      return pedidosHoje(usoIa, dia());
+    },
+    async registrarPedidoIa() {
+      usoIa = somarPedido(usoIa, dia());
+    },
     // No navegador, o mesmo formato do banco, para testar o backup de ponta a ponta.
     async exportar() {
       const agora = new Date().toISOString();
@@ -160,6 +193,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       }
       const configuracoes: LinhaBackup[] = [{ chave: CHAVE_AVISOS, valor: JSON.stringify(avisos), atualizada_em: agora }];
       if (backup) configuracoes.push({ chave: CHAVE_BACKUP, valor: JSON.stringify(backup), atualizada_em: agora });
+      configuracoes.push({ chave: CHAVE_IA, valor: JSON.stringify(ia), atualizada_em: agora });
       return {
         app: 'my-board',
         esquema: ESQUEMA_ATUAL,
@@ -201,6 +235,8 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       listaIdeias = novasIdeias;
       avisos = lerConfigAvisos(config.get(CHAVE_AVISOS));
       backup = config.has(CHAVE_BACKUP) ? lerConfigBackup(config.get(CHAVE_BACKUP)) : null;
+      ia = lerConfigIa(config.get(CHAVE_IA));
+      usoIa = config.get(CHAVE_USO_IA);
     },
     async removerIdeia(id) {
       const i = listaIdeias.findIndex((x) => x.id === id);
@@ -300,5 +336,14 @@ export function dadosDoRepositorio(
       return comInicio;
     },
     salvarConfigBackup: (config) => configuracoes.gravar(CHAVE_BACKUP, config),
+    configIa: async () => lerConfigIa(await configuracoes.ler(CHAVE_IA)),
+    async salvarConfigIa(config) {
+      exigirConfigIaValida(config);
+      await configuracoes.gravar(CHAVE_IA, config);
+    },
+    pedidosIaHoje: async () => pedidosHoje(await configuracoes.ler(CHAVE_USO_IA), dia()),
+    async registrarPedidoIa() {
+      await configuracoes.gravar(CHAVE_USO_IA, somarPedido(await configuracoes.ler(CHAVE_USO_IA), dia()));
+    },
   };
 }

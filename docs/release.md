@@ -32,9 +32,9 @@ A linha `certificate SHA-256 digest` (o começo dela muda com a versão do `apks
 
 ## Saber se há versão nova
 
-O app não acessa a internet: o APK não tem essa permissão (veja [arquitetura](arquitetura.md#o-que-sai-do-aparelho)). Por isso, ele não procura atualizações sozinho. No rodapé da tela Hoje, o número da versão é um link para a página de versões, que abre no navegador quando a pessoa toca nele. O app não manda nada nesse toque; o navegador só abre a página do GitHub.
+O app não procura atualizações sozinho. A única conexão dele é a da captura com IA, que vem desligada (veja [IA](ia.md)). No rodapé da tela Hoje, o número da versão é um link para a página de versões, que abre no navegador quando a pessoa toca nele. O app não manda nada nesse toque; o navegador só abre a página do GitHub.
 
-Uma verificação automática, que a pessoa ligaria se quisesse, pode vir junto com a captura com IA (#41), que é quando o app passa a ter acesso à internet.
+Uma verificação automática, que a pessoa ligaria se quisesse, pode vir depois. Ela seria uma segunda conexão, com o GitHub.
 
 ## Quem usava o APK de teste
 
@@ -90,7 +90,7 @@ O workflow ([release.yml](../.github/workflows/release.yml)) faz o seguinte:
 - roda lint, typecheck e testes;
 - compila do zero, sem cache;
 - assina o APK e confere que o certificado é o de `.github/certificado-release.sha256`;
-- confere o manifesto: sem internet, sem biometria, sem backup automático, não depurável;
+- confere o manifesto: sem biometria, sem backup automático, rede só por HTTPS, não depurável;
 - publica o APK, o `.sha256` e as notas.
 
 O `versionCode` vem da tag: `X*10000 + Y*100 + Z`, por isso Y e Z vão até 99. O código não é encolhido (R8 desligado), para o APK publicado rodar o mesmo código que o CI testa no emulador.

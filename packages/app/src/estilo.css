@@ -448,6 +448,12 @@ a.voltar {
   margin: 0;
 }
 
+.origem-proposta {
+  margin: 0;
+  color: var(--dica);
+  font-size: 13px;
+}
+
 .proposta label {
   color: var(--dica);
   font-size: 13px;
@@ -529,6 +535,17 @@ fieldset.tipo label {
 
 .estado-avisos-texto {
   margin: 0;
+}
+
+.estado-avisos h2 {
+  margin: 0;
+}
+
+.lista-ia {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
 }
 
 .bateria {

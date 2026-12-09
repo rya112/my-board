@@ -57,6 +57,27 @@ export {
   validarProposta,
 } from './captura.ts';
 export { diaCurto, diaNoFuso, FUSO_PADRAO, horaNoFuso, minutosDoDia, somarDias } from './datas.ts';
+export {
+  type ConfigIa,
+  chaveIaValida,
+  IA_PADRAO,
+  instrucoesIa,
+  LIMITE_IA_MAX,
+  LIMITE_IA_PADRAO,
+  lerConfigIa,
+  lerRespostaIa,
+  MODELO_IA,
+  type MotivoFalhaIa,
+  mensagemFalhaIa,
+  pedidoIa,
+  pedidosHoje,
+  type ResultadoIa,
+  schemaProposta,
+  somarPedido,
+  type UsoIa,
+  VERSAO_API_IA,
+  validarConfigIa,
+} from './ia.ts';
 export type { Ideia, RepositorioIdeias } from './ideias.ts';
 export { propostaSimples } from './interpretar.ts';
 export type { NovaTarefa, RepositorioTarefas, TarefaResumo, TarefasDoDia } from './tarefas.ts';

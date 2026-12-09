@@ -5,6 +5,7 @@ import { Captura, type Compartilhado } from './Captura.tsx';
 import { type Acoes, Aviso, BarraConfirmar, BarraDesfazer, Cabecalho, Feitas, Secao } from './componentes.tsx';
 import type { Dados } from './dados.ts';
 import { adiarLocal, concluirLocal, editarLocal, removerLocal, separar, vazio } from './estado.ts';
+import { type Ia, interpretarCaptura, semIa } from './ia.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
 
 /** Página das versões publicadas: o app não consulta nada, quem abre é o navegador. */
@@ -37,10 +38,13 @@ export interface DaNotificacao {
 
 export function App({
   dados,
+  ia = semIa,
   compartilhado,
   notificacao,
 }: {
   dados: Dados;
+  /** A IA da captura (#41); sem ela, só as regras do aparelho. */
+  ia?: Ia;
   compartilhado?: Compartilhado | null;
   notificacao?: DaNotificacao | null;
 }) {
@@ -177,7 +181,12 @@ export function App({
   return (
     <main>
       <Cabecalho hoje={hoje} />
-      <Captura dia={hoje.dia} confirmar={confirmar} compartilhado={compartilhado} />
+      <Captura
+        dia={hoje.dia}
+        confirmar={confirmar}
+        compartilhado={compartilhado}
+        interpretar={(texto, dia) => interpretarCaptura(texto, dia, ia, dados)}
+      />
       {erro && (
         <p class="erro" role="alert">
           {erro}
@@ -199,7 +208,8 @@ export function App({
       <Secao titulo="Próximas" tarefas={hoje.proximas} dia={hoje.dia} acoes={acoes} recolhida />
       <Secao titulo="Sem prazo" tarefas={hoje.semPrazo} dia={hoje.dia} acoes={acoes} recolhida />
       <p class="rodape">
-        <a href="#avisos">🔔 Avisos</a> · <a href="#backup">💾 Backup</a> · <a href="#diagnostico">Diagnóstico</a> · <Versao />
+        <a href="#avisos">🔔 Avisos</a> · <a href="#backup">💾 Backup</a> · <a href="#ia">✨ IA</a> · <a href="#diagnostico">Diagnóstico</a>{' '}
+        · <Versao />
       </p>
       {lote && confirmarLote ? (
         <BarraConfirmar
