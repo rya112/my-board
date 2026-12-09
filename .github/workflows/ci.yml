@@ -60,6 +60,19 @@ jobs:
           # Aparece no rodapé do app, para saber qual APK está instalado.
           MYBOARD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           MYBOARD_PR: ${{ github.event.pull_request.number }}
+      # Chave de depuração fixa (scripts/criar-chave-de-depuracao.sh): o APK de um PR instala
+      # por cima do anterior. Sem o segredo (Dependabot, forks), o Gradle gera uma chave nova.
+      - name: chave de depuração fixa
+        env:
+          MYBOARD_DEBUG_KEYSTORE_B64: ${{ secrets.MYBOARD_DEBUG_KEYSTORE_B64 }}
+        run: |
+          set -eu
+          if [ -z "$MYBOARD_DEBUG_KEYSTORE_B64" ]; then
+            echo "::warning::Sem MYBOARD_DEBUG_KEYSTORE_B64: este APK não instala por cima de outro APK de teste."
+            exit 0
+          fi
+          mkdir -p "$HOME/.android"
+          base64 -d <<<"$MYBOARD_DEBUG_KEYSTORE_B64" > "$HOME/.android/debug.keystore"
       - name: APK de depuração
         working-directory: packages/app/android
         run: ./gradlew assembleDebug --no-daemon
