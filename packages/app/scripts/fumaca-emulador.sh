@@ -190,7 +190,7 @@ else
 fi
 adb shell cmd statusbar expand-notifications
 sleep 2
-tocar 'text="Concluir"' || falhar "Botão Concluir da notificação não encontrado."
+tocar 'content-desc="Concluir"' || falhar "Botão Concluir da notificação não encontrado."
 esperar "Concluída: $tarefa" || falhar "Concluir pela notificação não concluiu a tarefa."
 echo "Concluir pela notificação: tarefa concluída."
 
