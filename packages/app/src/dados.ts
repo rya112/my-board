@@ -1,11 +1,14 @@
 import {
+  AGENDA_PADRAO,
   AVISOS_PADRAO,
+  type ConfigAgenda,
   type ConfigAvisos,
   type ConfigBackup,
   type ConfigIa,
   type ConteudoBackup,
   type Ideia,
   type LinhaBackup,
+  lerConfigAgenda,
   lerConfigAvisos,
   lerConfigBackup,
   lerConfigIa,
@@ -63,6 +66,9 @@ export interface Dados {
   salvarConfigIa(config: ConfigIa): Promise<void>;
   pedidosIaHoje(): Promise<number>;
   registrarPedidoIa(): Promise<void>;
+  /** Agenda do aparelho (#11): ligada e calendários de fora. Os eventos não passam por aqui. */
+  configAgenda(): Promise<ConfigAgenda>;
+  salvarConfigAgenda(config: ConfigAgenda): Promise<void>;
 }
 
 /** Chaves na tabela `configuracoes`. */
@@ -70,6 +76,7 @@ export const CHAVE_AVISOS = 'avisos';
 export const CHAVE_BACKUP = 'backup';
 export const CHAVE_IA = 'ia';
 export const CHAVE_USO_IA = 'ia-uso';
+export const CHAVE_AGENDA = 'agenda';
 
 const ESQUEMA_ATUAL = MIGRACOES.length;
 
@@ -119,6 +126,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
   let backup: ConfigBackup | null = null;
   let ia = lerConfigIa(undefined);
   let usoIa: unknown;
+  let agenda = AGENDA_PADRAO;
   let contador = 0;
 
   function aberta(id: string): Registro {
@@ -204,6 +212,12 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
     async registrarPedidoIa() {
       usoIa = somarPedido(usoIa, dia());
     },
+    async configAgenda() {
+      return agenda;
+    },
+    async salvarConfigAgenda(config) {
+      agenda = config;
+    },
     // No navegador, o mesmo formato do banco, para testar o backup de ponta a ponta.
     async exportar() {
       const agora = new Date().toISOString();
@@ -231,6 +245,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       const configuracoes: LinhaBackup[] = [{ chave: CHAVE_AVISOS, valor: JSON.stringify(avisos), atualizada_em: agora }];
       if (backup) configuracoes.push({ chave: CHAVE_BACKUP, valor: JSON.stringify(backup), atualizada_em: agora });
       configuracoes.push({ chave: CHAVE_IA, valor: JSON.stringify(ia), atualizada_em: agora });
+      configuracoes.push({ chave: CHAVE_AGENDA, valor: JSON.stringify(agenda), atualizada_em: agora });
       return {
         app: 'my-board',
         esquema: ESQUEMA_ATUAL,
@@ -290,6 +305,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       backup = config.has(CHAVE_BACKUP) ? lerConfigBackup(config.get(CHAVE_BACKUP)) : null;
       ia = lerConfigIa(config.get(CHAVE_IA));
       usoIa = config.get(CHAVE_USO_IA);
+      agenda = lerConfigAgenda(config.get(CHAVE_AGENDA));
     },
     async removerIdeia(id) {
       const i = listaIdeias.findIndex((x) => x.id === id);
@@ -409,5 +425,7 @@ export function dadosDoRepositorio(
     async registrarPedidoIa() {
       await configuracoes.gravar(CHAVE_USO_IA, somarPedido(await configuracoes.ler(CHAVE_USO_IA), dia()));
     },
+    configAgenda: async () => lerConfigAgenda(await configuracoes.ler(CHAVE_AGENDA)),
+    salvarConfigAgenda: (config) => configuracoes.gravar(CHAVE_AGENDA, config),
   };
 }

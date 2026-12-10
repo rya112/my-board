@@ -537,6 +537,11 @@ fieldset.tipo label {
   background: var(--fundo-secao);
 }
 
+/* Dois cartões seguidos (explicação e estado, na IA e na agenda) não encostam. */
+.estado-avisos + .estado-avisos {
+  margin-top: 12px;
+}
+
 .estado-avisos-texto {
   margin: 0;
 }
@@ -618,4 +623,51 @@ fieldset.tipo label {
 
 .backup .config-avisos + .config-avisos {
   margin-top: 8px;
+}
+
+/* Agenda (#11) */
+.evento .hora-evento {
+  flex: none;
+  min-width: 64px;
+  color: var(--dica);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.evento .titulo {
+  padding: 14px 6px;
+}
+
+.agenda-problema {
+  margin: 8px 0;
+}
+
+.calendarios {
+  border: 0;
+  padding: 0;
+  margin: 24px 0 0;
+}
+
+.calendarios legend {
+  padding: 0;
+}
+
+.calendario {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+
+.marca-calendario {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.cor-calendario {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
 }
