@@ -16,6 +16,8 @@ import { type Dados, dadosDoRepositorio, dadosEmMemoria, tarefasDeExemplo } from
 import { Ia } from './Ia.tsx';
 import { Ideias } from './Ideias.tsx';
 import { iaDoAparelho } from './ia.ts';
+import { Rotina } from './Rotina.tsx';
+import { type ResultadoRotina, rotinaDeExemplo, rotinaDoAparelho, sincronizarRotina, somarRodadas } from './rotina.ts';
 import './estilo.css';
 
 // Carregada só quando aberta: os plugins nativos não pesam na tela Hoje.
@@ -31,12 +33,52 @@ function diaDeHoje(): string {
   return diaNoFuso(new Date(), fusoDoAparelho());
 }
 
+/** No navegador, o calendário "Rotina" de exemplo, que a agenda de exemplo também mostra. */
+const exemploRotina = rotinaDeExemplo();
 /** O calendário do aparelho (#11), só leitura; no navegador, uma agenda de exemplo. */
-const calendario = agendaDoAparelho(diaDeHoje);
+const calendario = agendaDoAparelho(diaDeHoje, () => exemploRotina.comoAgenda());
+/** O calendário "Rotina" (#12), o único em que o app escreve. */
+const calendarioRotina = rotinaDoAparelho(exemploRotina);
 
 interface Abertos {
   readonly dados: Dados;
   readonly permissoes: Permissoes | null;
+  /** Sincroniza agora (ou espera a que já está rodando) e diz como ficou. */
+  readonly sincronizarRotina: () => Promise<ResultadoRotina | null>;
+}
+
+type Coalescer = typeof import('./avisos/reagendar.ts').coalescer;
+
+/**
+ * A rotina no calendário, uma sincronização de cada vez (duas ao mesmo tempo duplicariam os
+ * eventos). `depois` roda em seguida: os avisos, que leem a agenda.
+ */
+function rotinaSincronizada(dados: Dados, coalescer: Coalescer, depois: () => Promise<unknown> = async () => {}) {
+  const feitas: ResultadoRotina[] = [];
+  const disparar = coalescer(async () => {
+    const r = await sincronizarRotina({
+      dados,
+      calendario: calendarioRotina,
+      agenda: calendario,
+      hoje: diaDeHoje(),
+      agora: new Date(),
+      fuso: fusoDoAparelho(),
+    });
+    if (r.estado === 'falhou') console.error('Não foi possível atualizar a rotina', r.erro);
+    feitas.push(r);
+    if (feitas.length > 20) feitas.splice(0, feitas.length - 20);
+    await depois();
+  });
+  return {
+    disparar,
+    // Salvar já disparou uma rodada: soma as que terminaram desde o pedido.
+    sincronizar: async () => {
+      const antes = feitas.at(-1);
+      await disparar();
+      const depoisDoPedido = feitas.slice(antes ? feitas.lastIndexOf(antes) + 1 : 0);
+      return somarRodadas(depoisDoPedido);
+    },
+  };
 }
 
 /**
@@ -46,7 +88,14 @@ interface Abertos {
  */
 async function abrirDados(): Promise<Abertos> {
   if (!Capacitor.isNativePlatform()) {
-    return { dados: dadosEmMemoria(diaDeHoje, tarefasDeExemplo(diaDeHoje())), permissoes: null };
+    const { coalescer, comReagendamento, MUDAM_ROTINA } = await import('./avisos/reagendar.ts');
+    const dados = dadosEmMemoria(diaDeHoje, tarefasDeExemplo(diaDeHoje()));
+    const rotina = rotinaSincronizada(dados, coalescer);
+    return {
+      dados: comReagendamento(dados, () => void rotina.disparar(), MUDAM_ROTINA),
+      permissoes: null,
+      sincronizarRotina: rotina.sincronizar,
+    };
   }
   const [
     { abrirBancoDoAparelho },
@@ -61,7 +110,7 @@ async function abrirDados(): Promise<Abertos> {
     import('./banco/configuracoes.ts'),
     import('./banco/backup.ts'),
   ]);
-  const [aparelho, { coalescer, comReagendamento, reagendar }] = await Promise.all([
+  const [aparelho, { coalescer, comReagendamento, MUDAM_ROTINA, reagendar }] = await Promise.all([
     import('./avisos/aparelho.ts'),
     import('./avisos/reagendar.ts'),
   ]);
@@ -88,13 +137,20 @@ async function abrirDados(): Promise<Abertos> {
       ),
     (e) => console.error('Não foi possível agendar os avisos', e),
   );
-  void disparar();
+  // A rotina primeiro: os eventos dela entram no resumo da manhã pela agenda.
+  const rotina = rotinaSincronizada(dados, coalescer, disparar);
+  void rotina.disparar();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void disparar();
+    if (document.visibilityState === 'visible') void rotina.disparar();
   });
   return {
-    dados: comReagendamento(dados, () => void disparar()),
+    dados: comReagendamento(
+      comReagendamento(dados, () => void disparar()),
+      () => void rotina.disparar(),
+      MUDAM_ROTINA,
+    ),
     permissoes: { ver: aparelho.permissaoDosAvisos, pedir: aparelho.pedirPermissaoDosAvisos },
+    sincronizarRotina: rotina.sincronizar,
   };
 }
 
@@ -175,6 +231,9 @@ function Raiz() {
   if (rota === '#ideias') return <Ideias dados={dados} />;
   if (rota === '#avisos') return <Avisos dados={dados} permissoes={abertos?.permissoes ?? null} {...(eventos ? { eventos } : {})} />;
   if (rota === '#agenda') return <Agenda dados={dados} agenda={calendario} />;
+  if (rota === '#rotina' && abertos) {
+    return <Rotina dados={dados} calendario={calendarioRotina} sincronizar={abertos.sincronizarRotina} />;
+  }
   if (rota === '#backup') return <Backup dados={dados} />;
   if (rota === '#ia') return <Ia dados={dados} ia={ia} />;
   return (

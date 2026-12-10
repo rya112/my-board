@@ -19,6 +19,7 @@ Não existe "modo avançado" com servidor: o código do servidor e do bot sai do
 | Lembretes | Notificações agendadas no próprio celular, sem serviço de push ([avisos](avisos.md)) |
 | Captura | Regras locais; IA opcional com a chave da própria pessoa ([IA](ia.md)) |
 | Agenda | Calendário do aparelho (as contas que o celular já sincroniza), só leitura e sem OAuth ([agenda](agenda.md)) |
+| Rotina | Blocos que se repetem, num calendário "Rotina" local que o app cria e é o único em que escreve ([rotina](rotina.md)) |
 | Backup | Arquivo criptografado com senha, guardado onde a pessoa quiser ([backup](backup.md)) |
 | Distribuição | APK assinado no GitHub Releases, com checksum e certificado para conferir ([versões](release.md)); F-Droid e Play Store depois |
 | Vários aparelhos e família | Depois: sincronização com criptografia de ponta a ponta |
@@ -36,7 +37,7 @@ O backup automático do Android (que copia dados de apps para o Google Drive sem
 
 O APK tem a permissão de internet só por causa da captura com IA. Quem acessa a rede é o lado nativo, e só para `api.anthropic.com`, por HTTPS. O WebView, onde roda a interface, não acessa rede nenhuma. Detalhes em [IA](ia.md).
 
-A outra permissão é a leitura da agenda (`READ_CALENDAR`), pedida só quando a pessoa liga a agenda. Detalhes em [agenda](agenda.md).
+As outras são as da agenda: leitura (`READ_CALENDAR`), pedida só quando a pessoa liga a agenda, e escrita (`WRITE_CALENDAR`), pedida só quando ela liga a rotina. O app escreve só no calendário "Rotina", que ele mesmo cria numa conta local. Detalhes em [agenda](agenda.md) e [rotina](rotina.md).
 
 ## Banco do aparelho
 
@@ -50,7 +51,7 @@ Lições de agentes pessoais na nuvem, como o Muse da Meta (VM na nuvem do forne
 
 1. **Os dados são da pessoa e ficam com ela.** Nada de telemetria, analytics ou SDK de terceiros.
 2. **A IA propõe, a pessoa confirma.** Nenhuma ação da IA acontece sem confirmação; não existe "sempre permitir".
-3. **Permissão mínima.** Cada permissão do Android é pedida na hora em que é usada, com o motivo; a agenda começa só com leitura.
+3. **Permissão mínima.** Cada permissão do Android é pedida na hora em que é usada, com o motivo; a agenda só lê, e a escrita vem só com a rotina, presa ao calendário dela.
 4. **Ações em lote pedem confirmação extra**, com a contagem do que vai mudar, e podem ser desfeitas.
 5. **Segredos no cofre do sistema.** A chave da IA fica no Android Keystore, nunca em texto puro.
 

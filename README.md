@@ -13,6 +13,7 @@ Baixe o APK em [Releases](https://github.com/rya112/my-board/releases). Antes de
 - Os dados ficam no aparelho. Nada de analytics, telemetria ou SDK de terceiros.
 - Nada sai do celular por padrão. A captura com IA é opcional, usa a chave da própria pessoa e manda só o texto capturado para a Anthropic ([docs/ia.md](docs/ia.md)).
 - A agenda é opcional e só lê o calendário do celular; os eventos não saem dele ([docs/agenda.md](docs/agenda.md)).
+- A rotina é opcional e escreve só num calendário "Rotina" local, que o app cria ([docs/rotina.md](docs/rotina.md)).
 - O backup é um arquivo criptografado com senha, guardado onde você escolher.
 
 Detalhes em [docs/arquitetura.md](docs/arquitetura.md#o-que-sai-do-aparelho).

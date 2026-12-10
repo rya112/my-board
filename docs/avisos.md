@@ -5,7 +5,7 @@ O My Board manda dois avisos por dia, agendados no próprio celular. Não usa se
 - **Resumo da manhã** (padrão 07:00): o que vence no dia, com as atrasadas primeiro e quantas estão sem prazo. Com a [agenda](agenda.md) ligada, também os eventos do dia.
 - **Check-in da noite** (padrão 21:30): o que ficou em aberto. Só sai se houver algo em aberto.
 
-Os horários, as férias (um período em que nada sai) e o liga/desliga ficam em **🔔 Avisos**, no rodapé da tela Hoje.
+Os horários, as férias (um período em que nada sai, e em que a [rotina](rotina.md) fica suspensa) e o liga/desliga ficam em **🔔 Avisos**, no rodapé da tela Hoje.
 
 ## Botões na notificação
 

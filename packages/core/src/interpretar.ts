@@ -262,3 +262,18 @@ export function propostaSimples(texto: string, hoje: string): Proposta {
   const titulo = arrumarTitulo(resto) || arrumarTitulo(original);
   return { tipo: 'tarefa', titulo: titulo.slice(0, MAX_TITULO), data: dataEntendida, hora: horaEntendida, esforco: 'M', recorrencia };
 }
+
+/**
+ * Só a regra de repetição, para quem já sabe o resto (a rotina, #12): "de segunda a sexta",
+ * "todo sábado", "toda 1ª segunda do mês". `null` se o texto não for só isso.
+ */
+export function lerRecorrencia(texto: string): Recorrencia | null {
+  const limpo = limpar(texto);
+  for (const regra of REGRAS_RECORRENCIA) {
+    const m = regra.padrao.exec(limpo);
+    if (!m) continue;
+    const r = regra.recorrencia(m);
+    if (r && arrumarTitulo(semTrecho(limpo, m)) === '') return r;
+  }
+  return null;
+}

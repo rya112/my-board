@@ -5,6 +5,7 @@ import {
   type ConfigAvisos,
   type ConfigBackup,
   type ConfigIa,
+  type ConfigRotina,
   type ConteudoBackup,
   type Ideia,
   type LinhaBackup,
@@ -12,16 +13,19 @@ import {
   lerConfigAvisos,
   lerConfigBackup,
   lerConfigIa,
+  lerConfigRotina,
   ocorreEm,
   type Proposta,
   pedidosHoje,
   type Recorrencia,
   type RepositorioIdeias,
   type RepositorioTarefas,
+  ROTINA_PADRAO,
   somarDias,
   somarPedido,
   validarConfigAvisos,
   validarConfigIa,
+  validarRotina,
 } from '@my-board/core';
 import type { RepositorioConfiguracoes } from './banco/configuracoes.ts';
 import { MIGRACOES } from './banco/migracoes.ts';
@@ -69,6 +73,10 @@ export interface Dados {
   /** Agenda do aparelho (#11): ligada e calendários de fora. Os eventos não passam por aqui. */
   configAgenda(): Promise<ConfigAgenda>;
   salvarConfigAgenda(config: ConfigAgenda): Promise<void>;
+  /** Rotina (#12): ligada e os blocos. Os eventos ficam no calendário "Rotina" do aparelho. */
+  configRotina(): Promise<ConfigRotina>;
+  /** Recusa (com a mensagem para a tela) um bloco inválido. */
+  salvarConfigRotina(config: ConfigRotina): Promise<void>;
 }
 
 /** Chaves na tabela `configuracoes`. */
@@ -77,6 +85,7 @@ export const CHAVE_BACKUP = 'backup';
 export const CHAVE_IA = 'ia';
 export const CHAVE_USO_IA = 'ia-uso';
 export const CHAVE_AGENDA = 'agenda';
+export const CHAVE_ROTINA = 'rotina';
 
 const ESQUEMA_ATUAL = MIGRACOES.length;
 
@@ -91,6 +100,11 @@ function exigirEsquema(conteudo: ConteudoBackup): void {
 
 function exigirConfigValida(config: ConfigAvisos): void {
   const erro = validarConfigAvisos(config);
+  if (erro) throw new Error(erro);
+}
+
+function exigirRotinaValida(config: ConfigRotina): void {
+  const erro = validarRotina(config.blocos);
   if (erro) throw new Error(erro);
 }
 
@@ -127,6 +141,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
   let ia = lerConfigIa(undefined);
   let usoIa: unknown;
   let agenda = AGENDA_PADRAO;
+  let rotina = ROTINA_PADRAO;
   let contador = 0;
 
   function aberta(id: string): Registro {
@@ -218,6 +233,13 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
     async salvarConfigAgenda(config) {
       agenda = config;
     },
+    async configRotina() {
+      return rotina;
+    },
+    async salvarConfigRotina(config) {
+      exigirRotinaValida(config);
+      rotina = config;
+    },
     // No navegador, o mesmo formato do banco, para testar o backup de ponta a ponta.
     async exportar() {
       const agora = new Date().toISOString();
@@ -246,6 +268,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       if (backup) configuracoes.push({ chave: CHAVE_BACKUP, valor: JSON.stringify(backup), atualizada_em: agora });
       configuracoes.push({ chave: CHAVE_IA, valor: JSON.stringify(ia), atualizada_em: agora });
       configuracoes.push({ chave: CHAVE_AGENDA, valor: JSON.stringify(agenda), atualizada_em: agora });
+      configuracoes.push({ chave: CHAVE_ROTINA, valor: JSON.stringify(rotina), atualizada_em: agora });
       return {
         app: 'my-board',
         esquema: ESQUEMA_ATUAL,
@@ -306,6 +329,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       ia = lerConfigIa(config.get(CHAVE_IA));
       usoIa = config.get(CHAVE_USO_IA);
       agenda = lerConfigAgenda(config.get(CHAVE_AGENDA));
+      rotina = lerConfigRotina(config.get(CHAVE_ROTINA));
     },
     async removerIdeia(id) {
       const i = listaIdeias.findIndex((x) => x.id === id);
@@ -427,5 +451,10 @@ export function dadosDoRepositorio(
     },
     configAgenda: async () => lerConfigAgenda(await configuracoes.ler(CHAVE_AGENDA)),
     salvarConfigAgenda: (config) => configuracoes.gravar(CHAVE_AGENDA, config),
+    configRotina: async () => lerConfigRotina(await configuracoes.ler(CHAVE_ROTINA)),
+    async salvarConfigRotina(config) {
+      exigirRotinaValida(config);
+      await configuracoes.gravar(CHAVE_ROTINA, config);
+    },
   };
 }

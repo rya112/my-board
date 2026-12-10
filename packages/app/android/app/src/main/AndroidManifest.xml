@@ -54,10 +54,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!--
-      Agenda (#11): só leitura, e o pedido só aparece quando a pessoa liga a agenda. Os eventos
-      não saem do aparelho nem são gravados pelo app.
+      Agenda (#11): leitura, pedida só quando a pessoa liga a agenda. Os eventos não saem do
+      aparelho nem são gravados pelo app.
+      Rotina (#12): escrita, pedida só quando a pessoa liga a rotina. O app escreve só no
+      calendário "Rotina", que ele mesmo cria numa conta local (CalendarioPlugin.java).
     -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
     <!-- O plugin de SQLite traz permissões de biometria para um recurso que o app não usa. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />

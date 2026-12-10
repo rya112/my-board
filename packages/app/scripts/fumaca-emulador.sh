@@ -11,7 +11,9 @@
 # 6b. liga a IA com uma chave de teste: a chave fica cifrada e a captura chama a API de
 #    verdade, que recusa a chave; a captura cai nas regras do aparelho com o aviso;
 # 6c. cria um evento num calendário local, liga a agenda (tocando no pedido de permissão do
-#    Android) e confere o evento na tela Hoje; o app não pede escrita na agenda;
+#    Android) e confere o evento na tela Hoje; a escrita na agenda ainda não foi dada;
+# 6d. cria um bloco de rotina e liga a rotina: os eventos aparecem no calendário "Rotina", não
+#    duplicam ao reabrir, acompanham a edição e somem ao desligar; o outro calendário não muda;
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
 #    app não é depurável.
 set -euo pipefail
@@ -289,7 +291,6 @@ echo "IA: chave cifrada no aparelho; a API respondeu pelo lado nativo e a captur
 
 # Agenda (#11). Um calendário local (como o de um app de calendário sem conta) com um evento
 # que começa agora, criados pelo provedor do Android com o usuário do adb.
-if grep -q 'android.permission.WRITE_CALENDAR' <<<"$(adb shell dumpsys package "$pacote")"; then falhar "O app pede escrita na agenda."; fi
 evento=EventoDoEmulador
 adb shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=fumaca&account_type=LOCAL' \
   --bind account_name:s:fumaca --bind account_type:s:LOCAL --bind name:s:Fumaca --bind calendar_displayName:s:Fumaca \
@@ -317,6 +318,75 @@ grep -q 'Fumaca' emulador/texto.txt || esperar 'Fumaca' || falhar "O calendário
 js 'location.hash = "#hoje"' >/dev/null || falhar "Não deu para voltar para Hoje."
 esperar "$evento" || falhar "O evento da agenda não apareceu na tela Hoje."
 echo "Agenda: permissão pedida ao ligar, calendário listado e evento do dia na tela Hoje."
+if grep -q 'android.permission.WRITE_CALENDAR: granted=true' <<<"$(adb shell dumpsys package "$pacote")"; then
+  falhar "A escrita na agenda foi dada antes de ligar a rotina."
+fi
+
+# Rotina (#12). Um bloco todo dia às 23:59: 56 eventos (55 se já passou das 23:59).
+bloco=BlocoDoEmulador
+# Quantos eventos com o título existem no provedor do Android.
+contar_eventos() {
+  adb shell "content query --uri content://com.android.calendar/events --projection _id --where \"title='$1' AND deleted=0\"" |
+    grep -c '_id=' || true
+}
+# Preenche um campo da tela como uma pessoa (o Preact precisa do evento "input").
+preencher() {
+  js "(() => {
+    const e = document.querySelector('$1');
+    e.value = '$2';
+    e.dispatchEvent(new Event('input', { bubbles: true }));
+    return 'ok';
+  })()" >/dev/null
+}
+clicar_botao() {
+  grep -q ok <<<"$(js "(() => {
+    const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === '$1');
+    if (!b) return 'nao';
+    b.click();
+    return 'ok';
+  })()")"
+}
+js 'location.hash = "#rotina"' >/dev/null || falhar "Não deu para abrir a tela Rotina."
+esperar 'Nenhum bloco ainda' || falhar "A tela Rotina não apareceu."
+clicar_botao 'Novo bloco' || falhar "Botão Novo bloco não encontrado."
+esperar 'Quando se repete' || falhar "O formulário do bloco não abriu."
+if ! { preencher '#bloco-titulo' "$bloco" && preencher '#bloco-quando' 'todo dia' && preencher '#bloco-hora' '23:59'; }; then
+  falhar "Não deu para preencher o bloco."
+fi
+sleep 1
+clicar_botao 'Salvar bloco' || falhar "Botão Salvar bloco não encontrado."
+esperar "Bloco criado: $bloco." || falhar "O bloco não foi criado."
+js "[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Ligar rotina').scrollIntoView({ block: 'center' })" >/dev/null || true
+sleep 1
+tocar 'text="Ligar rotina"' || falhar "Botão Ligar rotina não encontrado."
+# Com a leitura já dada, o Android costuma dar a escrita sem perguntar; se perguntar, permite.
+sleep 2
+if despejar && grep -q 'permission_allow_button' emulador/tela.xml; then
+  tocar 'resource-id="com.android.permissioncontroller:id/permission_allow_button"' || true
+fi
+esperar 'Rotina ligada:' || falhar "A rotina não ligou."
+n=$(contar_eventos "$bloco")
+[ "$n" -ge 55 ] && [ "$n" -le 56 ] || falhar "Esperava 55 ou 56 eventos da rotina, achei $n."
+adb shell am force-stop "$pacote"
+abrir
+esperar 'Anotar' || falhar "O app não abriu de novo."
+sleep 5
+[ "$(contar_eventos "$bloco")" -eq "$n" ] || falhar "Reabrir o app duplicou os eventos da rotina ($n → $(contar_eventos "$bloco"))."
+js 'location.hash = "#rotina"' >/dev/null || falhar "Não deu para abrir a tela Rotina."
+esperar "$bloco" || falhar "O bloco sumiu da tela Rotina."
+js "document.querySelector('[aria-label=\"Editar $bloco\"]').click()" >/dev/null || falhar "Botão de editar não encontrado."
+esperar 'Editar bloco' || falhar "O formulário de edição não abriu."
+preencher '#bloco-titulo' "${bloco}2" || falhar "Não deu para mudar o nome."
+sleep 1
+clicar_botao 'Salvar bloco' || falhar "Botão Salvar bloco não encontrado."
+esperar "Bloco salvo: ${bloco}2." || falhar "A edição do bloco não foi salva."
+[ "$(contar_eventos "${bloco}2")" -eq "$n" ] && [ "$(contar_eventos "$bloco")" -eq 0 ] ||
+  falhar "A edição não trocou os eventos da rotina."
+clicar_botao 'Desligar rotina' || falhar "Botão Desligar rotina não encontrado."
+esperar 'O calendário Rotina saiu do celular' || falhar "A rotina não desligou."
+[ "$(contar_eventos "${bloco}2")" -eq 0 ] || falhar "Os eventos da rotina continuaram depois de desligar."
+[ "$(contar_eventos "$evento")" -eq 1 ] || falhar "A rotina mexeu num evento de outro calendário."
+echo "Rotina: $n eventos no calendário Rotina, sem duplicar ao reabrir, editados e apagados ao desligar."
 
 if [ -n "$apk_release" ]; then
   # Outra assinatura: o Android só aceita por cima depois de desinstalar.

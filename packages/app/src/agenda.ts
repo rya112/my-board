@@ -42,8 +42,8 @@ function traduzir(estado: string): PermissaoAgenda {
 }
 
 /** No aparelho, o plugin; no navegador, a agenda de exemplo. */
-export function agendaDoAparelho(dia: () => string): Agenda {
-  if (!Capacitor.isNativePlatform()) return agendaDeExemplo(dia);
+export function agendaDoAparelho(dia: () => string, rotinaDeExemplo: () => readonly EventoAgenda[] = () => []): Agenda {
+  if (!Capacitor.isNativePlatform()) return agendaDeExemplo(dia, rotinaDeExemplo);
   const plugin = registerPlugin<CalendarioPlugin>('Calendario');
   return {
     permissao: async () => traduzir((await plugin.checkPermissions()).calendario),
@@ -54,7 +54,8 @@ export function agendaDoAparelho(dia: () => string): Agenda {
 }
 
 /** Para ver a agenda no navegador: dois calendários e três eventos no dia de hoje. */
-export function agendaDeExemplo(dia: () => string): Agenda {
+/** `rotina`: os eventos do calendário "Rotina" de exemplo (#12), que entram como mais um calendário. */
+export function agendaDeExemplo(dia: () => string, rotina: () => readonly EventoAgenda[] = () => []): Agenda {
   let permissao: PermissaoAgenda = 'perguntar';
   const hora = (d: string, h: number, m = 0) => {
     const [a, mes, di] = d.split('-').map(Number) as [number, number, number];
@@ -69,6 +70,7 @@ export function agendaDeExemplo(dia: () => string): Agenda {
     calendarios: async () => [
       { id: 'exemplo-pessoal', nome: 'Pessoal', conta: 'exemplo', cor: '#2E7D32' },
       { id: 'exemplo-trabalho', nome: 'Trabalho', conta: 'exemplo', cor: '#1565C0' },
+      ...(rotina().length > 0 ? [{ id: 'exemplo-rotina', nome: 'Rotina', conta: 'My Board', cor: '#6A4FBF' }] : []),
     ],
     async eventos(de, ate) {
       const d = dia();
@@ -92,7 +94,7 @@ export function agendaDeExemplo(dia: () => string): Agenda {
         },
         { id: 'ex-3', titulo: 'Academia', inicio: hora(d, 18, 30), fim: hora(d, 19, 30), diaInteiro: false, calendario: 'exemplo-pessoal' },
       ];
-      return todos.filter((e) => e.fim > de && e.inicio < ate);
+      return [...todos, ...rotina()].filter((e) => e.fim > de && e.inicio < ate);
     },
   };
 }

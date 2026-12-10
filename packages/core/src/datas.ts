@@ -40,3 +40,28 @@ export function minutosDoDia(hora: string): number {
   const [h, m] = hora.split(':').map(Number);
   return (h ?? 0) * 60 + (m ?? 0);
 }
+
+/** Quanto o fuso está à frente de UTC (em ms) no instante `ms`. */
+function deslocamento(ms: number, fuso: string): number {
+  const partes = new Intl.DateTimeFormat('en-US', {
+    timeZone: fuso,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(new Date(ms));
+  const v = (tipo: string) => Number(partes.find((p) => p.type === tipo)?.value ?? 0);
+  return Date.UTC(v('year'), v('month') - 1, v('day'), v('hour'), v('minute'), v('second')) - (ms - (ms % 1000));
+}
+
+/** O instante (ms) de `dia` às `hora` ("HH:MM") no fuso informado. */
+export function instanteNoFuso(dia: string, hora: string, fuso: string = FUSO_PADRAO): number {
+  const [a, m, d] = dia.split('-').map(Number);
+  const local = Date.UTC(a ?? 0, (m ?? 1) - 1, d ?? 1) + minutosDoDia(hora) * 60_000;
+  // Duas passadas: o deslocamento pode mudar entre o palpite e o instante certo (horário de verão).
+  const primeiro = local - deslocamento(local, fuso);
+  return local - deslocamento(primeiro, fuso);
+}
