@@ -9,8 +9,10 @@ import {
   lerConfigAvisos,
   lerConfigBackup,
   lerConfigIa,
+  ocorreEm,
   type Proposta,
   pedidosHoje,
+  type Recorrencia,
   type RepositorioIdeias,
   type RepositorioTarefas,
   somarDias,
@@ -93,16 +95,25 @@ function exigirConfigIaValida(config: ConfigIa): void {
 type Estado = 'aberta' | 'concluida' | 'removida';
 
 interface Registro {
+  /** Numa recorrente, `prazo` é a primeira ocorrência. */
   tarefa: Tarefa;
   estado: Estado;
   feitaEm: string | null;
+  /** Recorrentes: os dias com a ocorrência concluída. */
+  ocorrenciasFeitas: Set<string>;
 }
+
+const ehRecorrente = (t: Tarefa): t is Tarefa & { recorrencia: Recorrencia; prazo: string } => Boolean(t.recorrencia) && t.prazo !== null;
 
 const porPrazo = (a: Tarefa, b: Tarefa) => (a.prazo ?? '').localeCompare(b.prazo ?? '');
 
 /** Tarefas em memória: somem ao fechar o app. `dia` diz que dia é hoje. */
 export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = []): Dados {
-  const registros = new Map<string, Registro>(iniciais.map((t) => [t.id, { tarefa: t, estado: 'aberta', feitaEm: null }]));
+  const registros = new Map<string, Registro>(
+    iniciais.map((t) => [t.id, { tarefa: t, estado: 'aberta', feitaEm: null, ocorrenciasFeitas: new Set<string>() }]),
+  );
+  /** Ordem das conclusões das recorrentes, para "Feitas" sair na ordem em que foram feitas. */
+  const ordemFeitas: { id: string; dia: string }[] = [];
   let listaIdeias: Ideia[] = [];
   let avisos = AVISOS_PADRAO;
   let backup: ConfigBackup | null = null;
@@ -119,27 +130,49 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
   return {
     async hoje() {
       const hoje = dia();
-      const abertas = [...registros.values()].filter((r) => r.estado === 'aberta').map((r) => r.tarefa);
+      const ativas = [...registros.values()].filter((r) => r.estado === 'aberta');
+      const abertas = ativas.map((r) => r.tarefa).filter((t) => !ehRecorrente(t));
+      const recorrentes = ativas.filter((r) => ehRecorrente(r.tarefa));
+      const deHoje = recorrentes
+        .filter((r) => ehRecorrente(r.tarefa) && ocorreEm(r.tarefa.recorrencia, r.tarefa.prazo, hoje) && !r.ocorrenciasFeitas.has(hoje))
+        .map((r) => ({ ...r.tarefa, prazo: hoje }));
+      const feitasRecorrentes = ordemFeitas
+        .filter((f) => f.dia === hoje && registros.get(f.id)?.ocorrenciasFeitas.has(hoje))
+        .map((f) => ({ ...(registros.get(f.id) as Registro).tarefa, prazo: hoje }));
       return {
         dia: hoje,
-        abertas: abertas.filter((t) => t.prazo !== null && t.prazo <= hoje).sort(porPrazo),
-        feitas: [...registros.values()].filter((r) => r.estado === 'concluida' && r.feitaEm === hoje).map((r) => r.tarefa),
+        abertas: [...abertas.filter((t) => t.prazo !== null && t.prazo <= hoje), ...deHoje].sort(porPrazo),
+        feitas: [
+          ...[...registros.values()].filter((r) => r.estado === 'concluida' && r.feitaEm === hoje).map((r) => r.tarefa),
+          ...feitasRecorrentes,
+        ],
         semPrazo: abertas.filter((t) => t.prazo === null),
         proximas: abertas.filter((t) => t.prazo !== null && t.prazo > hoje).sort(porPrazo),
+        recorrentes: recorrentes.map((r) => r.tarefa),
       };
     },
     async criar({ titulo, prazo }) {
       const id = `memoria-${++contador}`;
-      registros.set(id, { tarefa: { id, titulo: titulo.trim(), esforco: 'M', prazo }, estado: 'aberta', feitaEm: null });
+      registros.set(id, {
+        tarefa: { id, titulo: titulo.trim(), esforco: 'M', prazo },
+        estado: 'aberta',
+        feitaEm: null,
+        ocorrenciasFeitas: new Set(),
+      });
     },
     async confirmar(proposta) {
       if (proposta.tipo === 'ideia') {
         listaIdeias.unshift({ id: `ideia-${++contador}`, texto: proposta.titulo, criadaEm: new Date().toISOString() });
         return;
       }
-      const { titulo, prazo = null } = tarefaDaProposta(proposta);
+      const { titulo, prazo = null, recorrencia = null } = tarefaDaProposta(proposta);
       const id = `memoria-${++contador}`;
-      registros.set(id, { tarefa: { id, titulo, esforco: proposta.esforco, prazo }, estado: 'aberta', feitaEm: null });
+      registros.set(id, {
+        tarefa: { id, titulo, esforco: proposta.esforco, prazo, ...(recorrencia ? { recorrencia } : {}) },
+        estado: 'aberta',
+        feitaEm: null,
+        ocorrenciasFeitas: new Set(),
+      });
     },
     async ideias() {
       return [...listaIdeias];
@@ -183,12 +216,16 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
           titulo: t.titulo,
           esforco: t.esforco,
           prazo: t.prazo,
+          recorrencia: t.recorrencia ? JSON.stringify(t.recorrencia) : null,
           estado: r.estado,
           criada_em: agora,
           atualizada_em: agora,
         });
         if (r.estado === 'concluida' && r.feitaEm) {
           conclusoes.push({ id: `c-${t.id}`, tarefa_id: t.id, dia: r.feitaEm, tipo: 'concluida', registrada_em: agora });
+        }
+        for (const dia of r.ocorrenciasFeitas) {
+          conclusoes.push({ id: `c-${t.id}-${dia}`, tarefa_id: t.id, data_ocorrencia: dia, dia, tipo: 'concluida', registrada_em: agora });
         }
       }
       const configuracoes: LinhaBackup[] = [{ chave: CHAVE_AVISOS, valor: JSON.stringify(avisos), atualizada_em: agora }];
@@ -213,8 +250,16 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
         return v;
       };
       const feitas = new Map<string, string | null>();
+      const ocorrencias = new Map<string, Set<string>>();
       for (const c of conteudo.tabelas.conclusoes ?? []) {
-        feitas.set(texto(c.tarefa_id, 'tarefa_id'), c.tipo === 'desfeita' ? null : texto(c.dia, 'dia'));
+        const tarefa = texto(c.tarefa_id, 'tarefa_id');
+        feitas.set(tarefa, c.tipo === 'desfeita' ? null : texto(c.dia, 'dia'));
+        if (typeof c.data_ocorrencia === 'string') {
+          const dias = ocorrencias.get(tarefa) ?? new Set<string>();
+          if (c.tipo === 'desfeita') dias.delete(c.data_ocorrencia);
+          else dias.add(c.data_ocorrencia);
+          ocorrencias.set(tarefa, dias);
+        }
       }
       const novos = new Map<string, Registro>();
       for (const t of conteudo.tabelas.tarefas ?? []) {
@@ -222,7 +267,13 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
         const estado = texto(t.estado ?? 'aberta', 'estado') as Estado;
         const esforco = texto(t.esforco ?? 'M', 'esforco') as Tarefa['esforco'];
         const prazo = t.prazo === null || t.prazo === undefined ? null : texto(t.prazo, 'prazo');
-        novos.set(id, { tarefa: { id, titulo: texto(t.titulo, 'titulo'), esforco, prazo }, estado, feitaEm: feitas.get(id) ?? null });
+        const recorrencia = typeof t.recorrencia === 'string' ? (JSON.parse(t.recorrencia) as Recorrencia) : null;
+        novos.set(id, {
+          tarefa: { id, titulo: texto(t.titulo, 'titulo'), esforco, prazo, ...(recorrencia ? { recorrencia } : {}) },
+          estado,
+          feitaEm: recorrencia ? null : (feitas.get(id) ?? null),
+          ocorrenciasFeitas: recorrencia ? (ocorrencias.get(id) ?? new Set()) : new Set(),
+        });
       }
       const novasIdeias = (conteudo.tabelas.ideias ?? []).map((i) => ({
         id: texto(i.id, 'id'),
@@ -232,6 +283,8 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       const config = new Map((conteudo.tabelas.configuracoes ?? []).map((c) => [c.chave, JSON.parse(texto(c.valor, 'valor')) as unknown]));
       registros.clear();
       for (const [id, r] of novos) registros.set(id, r);
+      ordemFeitas.length = 0;
+      for (const [id, r] of novos) for (const d of r.ocorrenciasFeitas) ordemFeitas.push({ id, dia: d });
       listaIdeias = novasIdeias;
       avisos = lerConfigAvisos(config.get(CHAVE_AVISOS));
       backup = config.has(CHAVE_BACKUP) ? lerConfigBackup(config.get(CHAVE_BACKUP)) : null;
@@ -245,15 +298,25 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
     },
     async concluir(id) {
       const r = aberta(id);
+      const t = r.tarefa;
+      if (ehRecorrente(t)) {
+        const hoje = dia();
+        if (!ocorreEm(t.recorrencia, t.prazo, hoje) || r.ocorrenciasFeitas.has(hoje)) throw new Error(`sem ocorrência aberta hoje: ${id}`);
+        r.ocorrenciasFeitas.add(hoje);
+        ordemFeitas.push({ id, dia: hoje });
+        return;
+      }
       r.estado = 'concluida';
       r.feitaEm = dia();
     },
     async adiar(id, prazo) {
       const r = aberta(id);
+      if (ehRecorrente(r.tarefa)) throw new Error(`recorrente não se adia: ${id}`);
       r.tarefa = { ...r.tarefa, prazo: prazo ?? somarDias(dia(), 1) };
     },
     async editar(id, mudancas) {
       const r = aberta(id);
+      if (ehRecorrente(r.tarefa) && mudancas.prazo === null) throw new Error(`recorrente precisa do dia de início: ${id}`);
       r.tarefa = { ...r.tarefa, ...mudancas };
     },
     async remover(id) {
@@ -261,6 +324,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
     },
     async reabrir(id) {
       const r = registros.get(id);
+      if (r?.estado === 'aberta' && ehRecorrente(r.tarefa) && r.ocorrenciasFeitas.delete(dia())) return;
       if (!r || r.estado === 'aberta') throw new Error(`tarefa já está aberta: ${id}`);
       r.estado = 'aberta';
       r.feitaEm = null;

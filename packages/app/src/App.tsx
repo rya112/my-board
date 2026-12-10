@@ -2,7 +2,7 @@ import { type ConfigBackup, lembrarBackup, type Proposta, somarDias } from '@my-
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ResultadoDaAcao } from './avisos/acoes.ts';
 import { Captura, type Compartilhado } from './Captura.tsx';
-import { type Acoes, Aviso, BarraConfirmar, BarraDesfazer, Cabecalho, Feitas, Secao } from './componentes.tsx';
+import { type Acoes, Aviso, BarraConfirmar, BarraDesfazer, Cabecalho, Feitas, Secao, SecaoRecorrentes } from './componentes.tsx';
 import type { Dados } from './dados.ts';
 import { adiarLocal, concluirLocal, editarLocal, removerLocal, separar, vazio } from './estado.ts';
 import { type Ia, interpretarCaptura, semIa } from './ia.ts';
@@ -159,7 +159,7 @@ export function App({
         (h) => adiarLocal(h, t.id, amanha),
         () => dados.adiar(t.id, amanha),
       ),
-    salvar: (t: Tarefa, mudancas: { titulo: string; prazo: string | null }) =>
+    salvar: (t: Tarefa, mudancas: { titulo: string; prazo?: string | null }) =>
       void agir(
         (h) => editarLocal(h, { ...t, ...mudancas }),
         () => dados.editar(t.id, mudancas),
@@ -171,7 +171,7 @@ export function App({
           () => dados.remover(t.id),
         )
       )
-        oferecerDesfazer(`Removida: ${t.titulo}`, () => dados.reabrir(t.id));
+        oferecerDesfazer(t.recorrencia ? `Parou de repetir: ${t.titulo}` : `Removida: ${t.titulo}`, () => dados.reabrir(t.id));
     },
   };
 
@@ -210,6 +210,7 @@ export function App({
       <Feitas tarefas={hoje.feitas} />
       <Secao titulo="Próximas" tarefas={hoje.proximas} dia={hoje.dia} acoes={acoes} recolhida />
       <Secao titulo="Sem prazo" tarefas={hoje.semPrazo} dia={hoje.dia} acoes={acoes} recolhida />
+      <SecaoRecorrentes tarefas={hoje.recorrentes} dia={hoje.dia} parar={(t) => void acoes.remover(t)} />
       <p class="rodape">
         <a href="#avisos">🔔 Avisos</a> · <a href="#backup">💾 Backup</a> · <a href="#ia">✨ IA</a> · <a href="#diagnostico">Diagnóstico</a>{' '}
         · <Versao />

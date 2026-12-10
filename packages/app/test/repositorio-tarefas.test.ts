@@ -92,7 +92,7 @@ describe('repositório de tarefas', () => {
     expect(await repo.remover(t.id)).toMatchObject({ id: t.id });
     expect(await repo.remover(t.id)).toBeNull();
     expect(await repo.adiar(t.id, '2026-12-20')).toBeNull();
-    expect(await repo.doDia('2026-12-31')).toEqual({ abertas: [], semPrazo: [], proximas: [] });
+    expect(await repo.doDia('2026-12-31')).toEqual({ abertas: [], semPrazo: [], proximas: [], recorrentes: [] });
   });
 
   it('a tela Hoje sobre o banco: dia, feitas e erro ao mexer em tarefa que não está aberta', async () => {
@@ -102,7 +102,14 @@ describe('repositório de tarefas', () => {
     const b = await repo.criar({ titulo: 'B', prazo: dia });
     await dados.concluir(a.id);
     await dados.adiar(b.id);
-    expect(await dados.hoje()).toEqual({ dia, abertas: [], feitas: [{ ...a }], semPrazo: [], proximas: [{ ...b, prazo: '2026-12-10' }] });
+    expect(await dados.hoje()).toEqual({
+      dia,
+      abertas: [],
+      feitas: [{ ...a }],
+      semPrazo: [],
+      proximas: [{ ...b, prazo: '2026-12-10' }],
+      recorrentes: [],
+    });
     await expect(dados.concluir(a.id)).rejects.toThrow('fora do estado esperado');
     dia = '2026-12-10';
     expect((await dados.hoje()).abertas.map((t) => t.id)).toEqual([b.id]);

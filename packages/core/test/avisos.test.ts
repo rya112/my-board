@@ -123,3 +123,35 @@ describe('planejarAvisos', () => {
     expect(manha?.linhas).toHaveLength(8);
   });
 });
+
+describe('planejarAvisos com recorrentes (#13)', () => {
+  const academia: TarefaResumo = { ...t('r', '2026-12-01', 'Academia'), recorrencia: { tipo: 'semanal', dias: ['seg', 'qua'] } };
+
+  it('a ocorrência de hoje entra no dia; as próximas saem da regra; não acumula como atrasada', () => {
+    const plano = planejarAvisos({
+      config: ligados,
+      hoje: HOJE,
+      agora: '06:00',
+      tarefas: [{ ...academia, prazo: HOJE }],
+      recorrentes: [academia],
+      dias: 6,
+    });
+    const manhas = plano.filter((a) => a.tipo === 'manha');
+    // qua (hoje), qui, sex, sáb, dom, seg
+    expect(manhas.map((a) => a.corpo)).toEqual([
+      '1 para hoje: Academia',
+      'Nada vence hoje. ✨',
+      'Nada vence hoje. ✨',
+      'Nada vence hoje. ✨',
+      'Nada vence hoje. ✨',
+      '1 para hoje: Academia',
+    ]);
+  });
+
+  it('concluída hoje (fora das abertas): o resumo de hoje não a mostra, o da próxima ocorrência sim', () => {
+    const plano = planejarAvisos({ config: ligados, hoje: HOJE, agora: '06:00', tarefas: [], recorrentes: [academia], dias: 6 });
+    const manhas = plano.filter((a) => a.tipo === 'manha').map((a) => a.corpo);
+    expect(manhas[0]).toBe('Nada vence hoje. ✨');
+    expect(manhas[5]).toBe('1 para hoje: Academia');
+  });
+});

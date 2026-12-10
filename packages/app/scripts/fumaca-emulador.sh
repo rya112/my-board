@@ -7,6 +7,7 @@
 # 4. compartilha texto de outro app, com o app aberto e com o app fechado;
 # 5. liga os avisos, espera o check-in sair e toca em "Concluir" com o app fechado;
 # 6. cria um backup e confere que o arquivo sai cifrado pela tela de compartilhar;
+# 6a. cria uma tarefa recorrente, fecha o app e confere que a regra voltou do banco;
 # 6b. liga a IA com uma chave de teste: a chave fica cifrada e a captura chama a API de
 #    verdade, que recusa a chave; a captura cai nas regras do aparelho com o aviso;
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
@@ -229,6 +230,26 @@ if grep -q "$tarefa" emulador/backup.myboard; then falhar "O arquivo do backup t
 adb shell input keyevent KEYCODE_BACK
 esperar 'Backup criado.' || falhar "O app não confirmou o backup."
 echo "Backup: arquivo cifrado entregue à tela de compartilhar."
+
+# Tarefa recorrente (#13): a regra é gravada no SQLite do aparelho e volta depois de fechar.
+js 'location.hash = "#hoje"' >/dev/null || falhar "Não deu para voltar para Hoje."
+esperar 'Anotar' || falhar "A tela Hoje não voltou."
+js "(() => {
+  const e = document.getElementById('captura-texto');
+  e.value = 'regar plantas todo dia';
+  e.dispatchEvent(new Event('input', { bubbles: true }));
+  return new Promise((pronto) => setTimeout(() => {
+    document.querySelector('form.nova').requestSubmit();
+    pronto('ok');
+  }, 300));
+})()" >/dev/null || falhar "Não deu para anotar a recorrente."
+esperar 'Criar a tarefa “Regar plantas” todo dia' || falhar "A captura não entendeu a recorrência."
+confirmar
+esperar 'todo dia' || falhar "A recorrente não apareceu."
+adb shell am force-stop "$pacote"
+abrir
+esperar 'Regar plantas · 🔁 todo dia' || falhar "A recorrente não voltou depois de fechar o app."
+echo "Recorrente: gravada no banco do aparelho e de volta depois de fechar."
 
 # Captura com IA (#41). A chave de teste não vale: a Anthropic responde 401, o que mostra que
 # o pedido saiu do lado nativo por HTTPS e voltou, sem gastar nada.

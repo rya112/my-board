@@ -14,6 +14,8 @@ export interface ResultadoDaAcao {
   readonly confirmar?: { readonly botao: string; executar(): Promise<ResultadoDaAcao> };
 }
 
+const RECORRENTE_NAO_ADIA = 'Tarefa que se repete não se adia: a de hoje fica para trás, sem problema, e a próxima aparece no dia dela.';
+
 const titulos = (ts: readonly Tarefa[]) => ts.map((t) => `“${t.titulo}”`).join(', ');
 
 /** Adia para `amanha` as que ainda estão abertas e vencendo até hoje, entre as perguntadas. */
@@ -41,8 +43,11 @@ export async function executarAcao(dados: Dados, acao: AcaoDeAviso): Promise<Res
   const amanha = somarDias(hoje.dia, 1);
 
   if (acao.tipo === 'adiar-todas') {
-    const abertas = [...hoje.abertas];
-    if (abertas.length === 0) return { texto: 'Nada em aberto para adiar.' };
+    // Recorrentes não se adiam: a ocorrência de hoje que ficou sem fazer não acumula.
+    const abertas = hoje.abertas.filter((t) => !t.recorrencia);
+    if (abertas.length === 0) {
+      return { texto: hoje.abertas.length > 0 ? RECORRENTE_NAO_ADIA : 'Nada em aberto para adiar.' };
+    }
     return {
       texto:
         abertas.length === 1
@@ -58,6 +63,7 @@ export async function executarAcao(dados: Dados, acao: AcaoDeAviso): Promise<Res
     await dados.concluir(tarefa.id);
     return { texto: `Concluída: ${tarefa.titulo}`, desfazer: () => dados.reabrir(tarefa.id) };
   }
+  if (tarefa.recorrencia) return { texto: RECORRENTE_NAO_ADIA };
   await dados.adiar(tarefa.id, amanha);
   const antes = tarefa.prazo;
   return {

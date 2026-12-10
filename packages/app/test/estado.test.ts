@@ -9,6 +9,7 @@ const HOJE: Hoje = {
   feitas: [t(4)],
   semPrazo: [t(5, null), t(6, null)],
   proximas: [t(7, '2026-12-10'), t(8, '2026-12-20')],
+  recorrentes: [],
 };
 const ids = (lista: readonly Tarefa[]) => lista.map((x) => x.id);
 
@@ -26,8 +27,10 @@ describe('estado da tela Hoje', () => {
 
   it('vazio só quando não há nada em lista nenhuma', () => {
     expect(vazio(HOJE)).toBe(false);
-    expect(vazio({ dia: HOJE.dia, abertas: [], feitas: [], semPrazo: [], proximas: [] })).toBe(true);
-    expect(vazio({ dia: HOJE.dia, abertas: [], feitas: [], semPrazo: [t(1, null)], proximas: [] })).toBe(false);
+    const nada: Hoje = { dia: HOJE.dia, abertas: [], feitas: [], semPrazo: [], proximas: [], recorrentes: [] };
+    expect(vazio(nada)).toBe(true);
+    expect(vazio({ ...nada, semPrazo: [t(1, null)] })).toBe(false);
+    expect(vazio({ ...nada, recorrentes: [{ ...t(1), recorrencia: { tipo: 'diaria' } }] })).toBe(false);
   });
 
   it('concluir move para as feitas, de qualquer lista; id desconhecido não muda nada', () => {
@@ -61,5 +64,18 @@ describe('estado da tela Hoje', () => {
     expect(ids(depois.proximas)).toEqual(['id-8']);
     expect(depois.feitas).toEqual(HOJE.feitas);
     expect(removerLocal(HOJE, 'x')).toBe(HOJE);
+  });
+
+  it('recorrente: editar muda o título nas duas listas; remover tira das duas', () => {
+    const academia: Tarefa = { id: 'r', titulo: 'Academia', esforco: 'M', prazo: '2026-12-01', recorrencia: { tipo: 'diaria' } };
+    const comRecorrente: Hoje = { ...HOJE, abertas: [...HOJE.abertas, { ...academia, prazo: HOJE.dia }], recorrentes: [academia] };
+    const editada = editarLocal(comRecorrente, { ...academia, prazo: HOJE.dia, titulo: 'Musculação' });
+    expect(editada.abertas.find((x) => x.id === 'r')).toMatchObject({ titulo: 'Musculação', prazo: HOJE.dia });
+    expect(editada.recorrentes[0]).toMatchObject({ titulo: 'Musculação', prazo: '2026-12-01' });
+    const removida = removerLocal(comRecorrente, 'r');
+    expect(ids(removida.abertas)).not.toContain('r');
+    expect(removida.recorrentes).toEqual([]);
+    // Concluir a ocorrência de hoje não tira a recorrente da lista.
+    expect(concluirLocal(comRecorrente, 'r').recorrentes).toEqual([academia]);
   });
 });

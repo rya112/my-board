@@ -50,8 +50,11 @@ export {
   descreverRecorrencia,
   horaValida,
   MAX_TITULO,
+  ORDENS_NO_MES,
+  type OrdemNoMes,
   type Proposta,
   type Recorrencia,
+  recorrenciaValida,
   TIPOS_CAPTURA,
   type TipoCaptura,
   validarProposta,
@@ -80,4 +83,5 @@ export {
 } from './ia.ts';
 export type { Ideia, RepositorioIdeias } from './ideias.ts';
 export { propostaSimples } from './interpretar.ts';
+export { ocorreEm, proximaOcorrencia } from './recorrencia.ts';
 export type { NovaTarefa, RepositorioTarefas, TarefaResumo, TarefasDoDia } from './tarefas.ts';
