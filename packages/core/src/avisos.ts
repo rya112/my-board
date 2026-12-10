@@ -32,6 +32,8 @@ export const DIAS_AGENDADOS = 14;
 /** Faixa de ids das notificações dos avisos (o diagnóstico usa 9001 e 9002). */
 export const ID_AVISOS_MIN = 1000;
 export const ID_AVISOS_MAX = ID_AVISOS_MIN + DIAS_AGENDADOS * 2 - 1;
+/** O aviso de domingo da semana cumprida (#15), logo depois dos diários. */
+export const ID_AVISO_SEMANA = ID_AVISOS_MAX + 1;
 
 /** Linhas do resumo expandido antes do "+N". */
 export const MAX_LINHAS_AVISO = 6;
@@ -76,7 +78,8 @@ export type AcoesDoAviso = 'tarefa' | 'adiar-todas';
 
 export interface AvisoPlanejado {
   readonly id: number;
-  readonly tipo: 'manha' | 'noite';
+  /** "semana": o aviso de domingo da semana cumprida (#15). */
+  readonly tipo: 'manha' | 'noite' | 'semana';
   readonly dia: string;
   readonly hora: string;
   readonly titulo: string;

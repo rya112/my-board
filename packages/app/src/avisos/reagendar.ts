@@ -12,6 +12,7 @@ export interface Agenda {
  * Refaz o plano a partir do banco e troca o que está agendado. Desligados ou sem permissão,
  * desarma tudo. Devolve quantos avisos ficaram agendados. `eventos` traz a agenda do aparelho
  * (#11) a partir de um dia, para o resumo da manhã; sem ela, o resumo só fala das tarefas.
+ * `semana` planeja o aviso de domingo da semana cumprida (#15).
  */
 export async function reagendar(
   dados: Dados,
@@ -19,6 +20,7 @@ export async function reagendar(
   agora: Date,
   fuso: string,
   eventos: (dia: string) => Promise<readonly EventoAgenda[]> = async () => [],
+  semana: (hoje: string, agora: Date, fuso: string) => Promise<AvisoPlanejado | null> = async () => null,
 ): Promise<number> {
   const config = await dados.avisos();
   if (!config.ligados || (await agenda.permissao()) !== 'concedida') {
@@ -36,8 +38,10 @@ export async function reagendar(
     eventos: doCalendario,
     fuso,
   });
-  await agenda.agendar(plano);
-  return plano.length;
+  const domingo = await semana(hoje.dia, agora, fuso);
+  const tudo = domingo ? [...plano, domingo] : plano;
+  await agenda.agendar(tudo);
+  return tudo.length;
 }
 
 /**
@@ -81,6 +85,7 @@ const MUDAM_TAREFAS = [
   'confirmar',
   'salvarAvisos',
   'salvarConfigAgenda',
+  'salvarConfigSemana',
   'restaurar',
 ] as const;
 

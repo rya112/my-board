@@ -3,7 +3,7 @@ import type { Banco, Executor } from './banco.ts';
 import { converterBackup } from './migracoes.ts';
 
 /** As tabelas que vão no backup, na ordem de inserção (a de chave estrangeira depois). */
-export const TABELAS_BACKUP = ['tarefas', 'conclusoes', 'xp_lancamentos', 'ideias', 'configuracoes'] as const;
+export const TABELAS_BACKUP = ['tarefas', 'conclusoes', 'xp_lancamentos', 'semanas', 'ideias', 'configuracoes'] as const;
 
 async function versaoDoBanco(ex: Executor): Promise<number> {
   const [linha] = await ex.consultar<{ user_version: number }>('pragma user_version');

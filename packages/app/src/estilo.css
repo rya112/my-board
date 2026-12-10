@@ -715,3 +715,20 @@ fieldset.tipo label {
   display: grid;
   gap: 8px;
 }
+
+.meta-semana {
+  display: grid;
+  grid-template-columns: 1.3fr 0.6fr 1.6fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.meta-semana > span {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.meta-semana select {
+  min-width: 0;
+}

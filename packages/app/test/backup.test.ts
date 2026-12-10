@@ -4,6 +4,7 @@ import { exportarBanco, restaurarBanco } from '../src/banco/backup.ts';
 import { criarRepositorioConfiguracoes } from '../src/banco/configuracoes.ts';
 import { criarRepositorioIdeias } from '../src/banco/ideias.ts';
 import { MIGRACOES, migrar } from '../src/banco/migracoes.ts';
+import { repositorioSemanas } from '../src/banco/semanas.ts';
 import { criarRepositorioTarefas } from '../src/banco/tarefas.ts';
 import { saldoXp } from '../src/banco/xp.ts';
 import { dadosDoRepositorio, dadosEmMemoria } from '../src/dados.ts';
@@ -27,6 +28,7 @@ async function aparelho(prefixo: string) {
       configuracoes: criarRepositorioConfiguracoes(banco, relogio),
       backup: { exportar: () => exportarBanco(banco, relogio.agora()), restaurar: (c) => restaurarBanco(banco, c) },
       xp: { saldo: (dia: string) => saldoXp(banco, dia) },
+      semanas: repositorioSemanas(banco),
     },
     () => DIA,
   );
@@ -104,7 +106,7 @@ describe('backup do banco', () => {
     }
     // Os gatilhos voltaram mesmo depois das falhas (2 do livro de conclusões, 2 do livro do XP).
     expect(() => destino.db.prepare('delete from conclusoes').run()).not.toThrow();
-    expect(destino.db.prepare("select count(*) as n from sqlite_master where type = 'trigger'").get()).toEqual({ n: 4 });
+    expect(destino.db.prepare("select count(*) as n from sqlite_master where type = 'trigger'").get()).toEqual({ n: 6 });
   });
 
   it('configuração do lembrete: marca o começo na primeira leitura e guarda o último backup', async () => {

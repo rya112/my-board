@@ -4,6 +4,7 @@ O My Board manda dois avisos por dia, agendados no próprio celular. Não usa se
 
 - **Resumo da manhã** (padrão 07:00): o que vence no dia, com as atrasadas primeiro e quantas estão sem prazo. Com a [agenda](agenda.md) ligada, também os eventos do dia.
 - **Check-in da noite** (padrão 21:30): o que ficou em aberto. Só sai se houver algo em aberto.
+- **Fechamento da semana** (domingo, padrão 19:00): o resultado da [semana cumprida](semana.md), se ela estiver ligada.
 
 Os horários, as férias (um período em que nada sai, e em que a [rotina](rotina.md) fica suspensa) e o liga/desliga ficam em **🔔 Avisos**, no rodapé da tela Hoje.
 
@@ -25,7 +26,7 @@ O alarme exato não é pedido. Sem ele, o Android pode atrasar o aviso em alguns
 
 ## Como o agendamento funciona
 
-- O app agenda as duas próximas semanas de avisos (até 28 notificações, ids 1000–1027), com o texto calculado a partir das tarefas.
+- O app agenda as duas próximas semanas de avisos (até 28 notificações, ids 1000–1027), com o texto calculado a partir das tarefas, e o aviso do domingo desta semana (id 1028).
 - Cada mudança em tarefas ou na configuração refaz o plano, e o app refaz de novo ao abrir e ao voltar para a tela. Por isso o texto de hoje está sempre em dia.
 - O texto dos dias seguintes supõe que nada muda até lá. Quem não abrir o app continua recebendo os avisos por duas semanas.
 - Depois de reiniciar o celular, o plugin de notificações rearma os alarmes sozinho.
