@@ -510,6 +510,10 @@ fieldset.tipo label {
   padding: 12px 6px;
 }
 
+.recorrente .titulo {
+  padding: 12px 6px;
+}
+
 /* Avisos */
 .config-avisos {
   display: grid;

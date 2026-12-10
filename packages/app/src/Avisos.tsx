@@ -47,6 +47,7 @@ export function Avisos({ dados, permissoes }: { dados: Dados; permissoes: Permis
       hoje: hoje.dia,
       agora: horaNoFuso(new Date(), fuso()),
       tarefas: [...hoje.abertas, ...hoje.proximas, ...hoje.semPrazo],
+      recorrentes: hoje.recorrentes,
     });
     setProximo(a ? descrever(a, hoje.dia) : null);
   }

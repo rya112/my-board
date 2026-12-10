@@ -8,17 +8,21 @@
  * - "às 14h", "às 9", "14h30", "9:15" → hora. Sem "às", "Nh" só vira hora a partir de 6h:
  *   "estudar 1h" é duração, não uma da manhã.
  * - "sem prazo" → sem data
+ * - "todo dia", "dias úteis", "toda segunda e quarta", "todo dia 5", "todo 1º domingo",
+ *   "toda última sexta" → recorrência (#13); a data é a primeira ocorrência, de hoje em diante
+ *   (ou a partir da data dita: "toda segunda a partir de 15/12")
  * - sem nada disso: tarefa para hoje
  *
  * O que foi entendido sai do título: "pagar IPVA na sexta" vira "Pagar IPVA", para sexta.
  */
-import { MAX_TITULO, type Proposta } from './captura.ts';
+import { DIAS_SEMANA as CODIGOS_DIAS, MAX_TITULO, type OrdemNoMes, type Proposta, type Recorrencia } from './captura.ts';
 import { somarDias } from './datas.ts';
+import { proximaOcorrencia } from './recorrencia.ts';
 
 /** Começo e fim de palavra, com acentos (o \b do JavaScript não entende "ã"). */
 const INICIO = String.raw`(?<![\p{L}\p{N}])`;
 const FIM = String.raw`(?![\p{L}\p{N}])`;
-const PREPOSICAO = String.raw`(?:(?:para|pra|até|ate|em|na|no|nesta|neste|nessa|nesse|esta|este|essa|esse|de)\s+)?`;
+const PREPOSICAO = String.raw`(?:(?:a\s+partir\s+(?:de|do|da)|para|pra|até|ate|em|na|no|nesta|neste|nessa|nesse|esta|este|essa|esse|de)\s+)?`;
 const PROXIMA = String.raw`(?:(?:próxima|proxima|próximo|proximo)\s+)?`;
 
 const DIAS_SEMANA: Record<string, number> = {
@@ -90,6 +94,81 @@ const REGRAS_DATA: readonly Regra[] = [
   }),
 ];
 
+const NOME_DIA = String.raw`(?:domingo|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado)s?(?:-feiras?)?`;
+const DIA_PLURAL = String.raw`(?:domingos|segundas|ter[çc]as|quartas|quintas|sextas|s[áa]bados)(?:-feiras)?`;
+
+/** "segunda-feiras" → 'seg'. */
+function codigoDoDia(nome: string): (typeof CODIGOS_DIAS)[number] | null {
+  const raiz = nome
+    .toLowerCase()
+    .replace(/-feiras?$/u, '')
+    .replace(/s$/u, '');
+  const n = DIAS_SEMANA[raiz];
+  return n === undefined ? null : (CODIGOS_DIAS[n] ?? null);
+}
+
+const ORDINAIS: Record<string, OrdemNoMes> = {
+  primeiro: 1,
+  primeira: 1,
+  segundo: 2,
+  segunda: 2,
+  terceiro: 3,
+  terceira: 3,
+  quarto: 4,
+  quarta: 4,
+  último: -1,
+  última: -1,
+  ultimo: -1,
+  ultima: -1,
+};
+
+function ordinal(texto: string): OrdemNoMes | null {
+  const t = texto.toLowerCase();
+  if (/^[1-4]/.test(t)) return Number(t.charAt(0)) as OrdemNoMes;
+  return ORDINAIS[t] ?? null;
+}
+
+interface RegraRecorrencia {
+  readonly padrao: RegExp;
+  readonly recorrencia: (m: RegExpExecArray) => Recorrencia | null;
+}
+
+const recorrente = (corpo: string, fn: RegraRecorrencia['recorrencia']): RegraRecorrencia => ({
+  padrao: new RegExp(`${INICIO}${corpo}${FIM}`, 'iu'),
+  recorrencia: fn,
+});
+
+/** Na ordem: a primeira que casar decide a recorrência. */
+const REGRAS_RECORRENCIA: readonly RegraRecorrencia[] = [
+  recorrente(String.raw`(?:(?:tod[oa]s?\s+(?:os\s+)?|nos\s+)?dias?\s+[úu]te(?:is|l)|de\s+segunda\s+a\s+sexta(?:-feira)?)`, () => ({
+    tipo: 'dias_uteis',
+  })),
+  recorrente(String.raw`(?:todo\s+dia(?!\s+\d)|todos\s+os\s+dias|diariamente)`, () => ({ tipo: 'diaria' })),
+  recorrente(
+    String.raw`tod[oa]\s+(primeir[oa]|segund[oa]|terceir[oa]|quart[oa]|[úu]ltim[oa]|[1-4](?:º|ª|o|a)?)\s+(${NOME_DIA})(?:\s+do\s+m[êe]s)?`,
+    (m) => {
+      const ordem = ordinal(m[1] ?? '');
+      const dia = codigoDoDia(m[2] ?? '');
+      return ordem && dia ? { tipo: 'mensal_semana', ordem, dia } : null;
+    },
+  ),
+  recorrente(String.raw`(?:todo\s+m[êe]s\s+(?:no\s+)?dia|todo\s+dia)\s+(\d{1,2})(?:\s+(?:de\s+cada|do)\s+m[êe]s)?`, (m) => {
+    const dia = Number(m[1]);
+    return dia >= 1 && dia <= 31 ? { tipo: 'mensal', dia } : null;
+  }),
+  recorrente(String.raw`tod[oa]s?\s+(?:as\s+|os\s+)?${NOME_DIA}(?:\s*(?:,|e)\s*(?:a\s+|o\s+)?${NOME_DIA})*`, (m) => {
+    const dias = [...m[0].matchAll(new RegExp(NOME_DIA, 'giu'))].map((d) => codigoDoDia(d[0]));
+    const unicos = CODIGOS_DIAS.filter((c) => dias.includes(c));
+    return unicos.length > 0 ? { tipo: 'semanal', dias: unicos } : null;
+  }),
+  // "às segundas e quartas", "aos sábados": só no plural, para não pegar "na segunda".
+  recorrente(String.raw`(?:[àa]s|aos|nas|nos)\s+${DIA_PLURAL}(?:\s*(?:,|e)\s*(?:[àa]s\s+|aos\s+)?${DIA_PLURAL})*`, (m) => {
+    const dias = [...m[0].matchAll(new RegExp(NOME_DIA, 'giu'))].map((d) => codigoDoDia(d[0]));
+    const unicos = CODIGOS_DIAS.filter((c) => dias.includes(c));
+    return unicos.length > 0 ? { tipo: 'semanal', dias: unicos } : null;
+  }),
+];
+
 /** "às 9", "às 14h", "as 9:30": com "às", qualquer hora. */
 const HORA_COM_AS = new RegExp(String.raw`${INICIO}(?:às|as|a partir das)\s+(\d{1,2})(?::(\d{2})|h(\d{2})?)?${FIM}`, 'iu');
 /** "14:30", "14h", "14h30": sem "às". */
@@ -151,6 +230,17 @@ export function propostaSimples(texto: string, hoje: string): Proposta {
     if (horaEntendida) resto = semTrecho(resto, h);
   }
 
+  let recorrencia: Recorrencia | null = null;
+  for (const regra of REGRAS_RECORRENCIA) {
+    const m = regra.padrao.exec(resto);
+    if (!m) continue;
+    const r = regra.recorrencia(m);
+    if (!r) continue;
+    recorrencia = r;
+    resto = semTrecho(resto, m);
+    break;
+  }
+
   let dataEntendida: string | null = hoje;
   for (const { padrao, data: calcular } of REGRAS_DATA) {
     const m = padrao.exec(resto);
@@ -162,7 +252,13 @@ export function propostaSimples(texto: string, hoje: string): Proposta {
     break;
   }
 
+  if (recorrencia) {
+    // A primeira ocorrência: de hoje (ou da data dita) em diante. "Sem prazo" não vale aqui.
+    const desde = dataEntendida ?? hoje;
+    dataEntendida = proximaOcorrencia(recorrencia, desde, desde) ?? desde;
+  }
+
   // Se sobrou nada ("amanhã às 10h"), o título é o texto todo.
   const titulo = arrumarTitulo(resto) || arrumarTitulo(original);
-  return { tipo: 'tarefa', titulo: titulo.slice(0, MAX_TITULO), data: dataEntendida, hora: horaEntendida, esforco: 'M', recorrencia: null };
+  return { tipo: 'tarefa', titulo: titulo.slice(0, MAX_TITULO), data: dataEntendida, hora: horaEntendida, esforco: 'M', recorrencia };
 }

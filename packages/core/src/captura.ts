@@ -11,12 +11,20 @@ export type TipoCaptura = (typeof TIPOS_CAPTURA)[number];
 export const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'] as const;
 export type DiaSemana = (typeof DIAS_SEMANA)[number];
 
-/** Formato inicial da recorrência; a #13 é quem passa a gerar as ocorrências. */
+/** "1º", "2º", "3º", "4º" ou "último" de um dia da semana no mês. */
+export const ORDENS_NO_MES = [1, 2, 3, 4, -1] as const;
+export type OrdemNoMes = (typeof ORDENS_NO_MES)[number];
+
+/**
+ * Como uma tarefa se repete (#13); as ocorrências saem de recorrencia.ts.
+ * `mensal` com um dia que o mês não tem (31 em abril) cai no último dia do mês.
+ */
 export type Recorrencia =
   | { readonly tipo: 'diaria' }
   | { readonly tipo: 'dias_uteis' }
   | { readonly tipo: 'semanal'; readonly dias: readonly DiaSemana[] }
-  | { readonly tipo: 'mensal'; readonly dia: number };
+  | { readonly tipo: 'mensal'; readonly dia: number }
+  | { readonly tipo: 'mensal_semana'; readonly ordem: OrdemNoMes; readonly dia: DiaSemana };
 
 export interface Proposta {
   readonly tipo: TipoCaptura;
@@ -42,7 +50,8 @@ export function horaValida(texto: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(texto);
 }
 
-function recorrenciaValida(r: Recorrencia): boolean {
+/** Recorrência válida (também para quem lê do banco ou da IA). */
+export function recorrenciaValida(r: Recorrencia): boolean {
   switch (r.tipo) {
     case 'diaria':
     case 'dias_uteis':
@@ -51,6 +60,10 @@ function recorrenciaValida(r: Recorrencia): boolean {
       return r.dias.length > 0 && r.dias.every((d) => DIAS_SEMANA.includes(d));
     case 'mensal':
       return Number.isInteger(r.dia) && r.dia >= 1 && r.dia <= 31;
+    case 'mensal_semana':
+      return ORDENS_NO_MES.includes(r.ordem) && DIAS_SEMANA.includes(r.dia);
+    default:
+      return false;
   }
 }
 
@@ -91,10 +104,18 @@ export function descreverRecorrencia(r: Recorrencia): string {
     case 'semanal': {
       const nomes = r.dias.map((d) => NOMES_DIAS[d]);
       const lista = nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes[0];
-      return `toda ${lista}`;
+      // O artigo concorda com o primeiro dia: "toda segunda e quarta", "todo sábado e domingo".
+      const primeiro = r.dias[0];
+      return `${primeiro === 'dom' || primeiro === 'sab' ? 'todo' : 'toda'} ${lista}`;
     }
     case 'mensal':
       return `todo dia ${r.dia}`;
+    case 'mensal_semana': {
+      const nome = NOMES_DIAS[r.dia];
+      const masculino = r.dia === 'dom' || r.dia === 'sab';
+      if (r.ordem === -1) return `${masculino ? 'todo último' : 'toda última'} ${nome} do mês`;
+      return `${masculino ? 'todo' : 'toda'} ${r.ordem}${masculino ? 'º' : 'ª'} ${nome} do mês`;
+    }
   }
 }
 

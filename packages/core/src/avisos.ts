@@ -5,6 +5,7 @@
 
 import { dataValida, horaValida } from './captura.ts';
 import { diaCurto, somarDias } from './datas.ts';
+import { ocorreEm } from './recorrencia.ts';
 import type { TarefaResumo } from './tarefas.ts';
 
 /** Período, inclusive nas duas pontas, em que nenhum aviso sai. */
@@ -92,17 +93,25 @@ export interface EntradaPlano {
   /** Hoje e agora ("HH:MM") no fuso do aparelho. */
   readonly hoje: string;
   readonly agora: string;
-  /** Tarefas abertas (as sem prazo são ignoradas, menos na contagem do resumo). */
+  /**
+   * Tarefas abertas (as sem prazo são ignoradas, menos na contagem do resumo), com as
+   * ocorrências de hoje das recorrentes que ainda estão em aberto.
+   */
   readonly tarefas: readonly TarefaResumo[];
+  /** As recorrentes (#13), com `prazo` = primeira ocorrência: geram as ocorrências dos próximos dias. */
+  readonly recorrentes?: readonly TarefaResumo[];
   readonly dias?: number;
 }
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-/** As abertas que vencem até `dia` (atrasadas primeiro), como estarão nesse dia se nada mudar. */
+/**
+ * As abertas que vencem até `dia` (atrasadas primeiro), como estarão nesse dia se nada mudar.
+ * Ocorrência de recorrente só vale no próprio dia: não acumula como atrasada.
+ */
 function vencendoAte(tarefas: readonly TarefaResumo[], dia: string): TarefaResumo[] {
   return tarefas
-    .filter((t) => t.prazo !== null && t.prazo <= dia)
+    .filter((t) => t.prazo !== null && (t.recorrencia ? t.prazo === dia : t.prazo <= dia))
     .map((t, i) => ({ t, i }))
     .sort((a, b) => (a.t.prazo ?? '').localeCompare(b.t.prazo ?? '') || a.i - b.i)
     .map(({ t }) => t);
@@ -176,13 +185,25 @@ function noite(id: number, dia: string, hora: string, tarefas: readonly TarefaRe
  * refaz o plano a cada mudança e a cada vez que abre, então o de hoje está sempre em dia.
  * Fora: dias de férias, horários que já passaram hoje e o check-in sem nada em aberto.
  */
-export function planejarAvisos({ config, hoje, agora, tarefas, dias = DIAS_AGENDADOS }: EntradaPlano): AvisoPlanejado[] {
+export function planejarAvisos({
+  config,
+  hoje,
+  agora,
+  tarefas: abertas,
+  recorrentes = [],
+  dias = DIAS_AGENDADOS,
+}: EntradaPlano): AvisoPlanejado[] {
   if (!config.ligados) return [];
-  const semPrazo = tarefas.filter((t) => t.prazo === null).length;
+  const semPrazo = abertas.filter((t) => t.prazo === null).length;
   const plano: AvisoPlanejado[] = [];
   for (let i = 0; i < Math.min(dias, DIAS_AGENDADOS); i++) {
     const dia = somarDias(hoje, i);
     if (emFerias(dia, config.ferias)) continue;
+    // Hoje, as ocorrências em aberto já vêm em `abertas` (as concluídas, não); depois, saem das regras.
+    const doDia = recorrentes
+      .filter((r) => i > 0 && r.recorrencia && r.prazo !== null && ocorreEm(r.recorrencia, r.prazo, dia))
+      .map((r) => ({ ...r, prazo: dia }));
+    const tarefas = doDia.length > 0 ? [...abertas, ...doDia] : abertas;
     const futuro = (hora: string) => i > 0 || hora > agora;
     if (config.manha !== null && futuro(config.manha)) {
       plano.push(manha(ID_AVISOS_MIN + i * 2, dia, config.manha, tarefas, semPrazo));

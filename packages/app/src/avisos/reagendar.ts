@@ -24,6 +24,7 @@ export async function reagendar(dados: Dados, agenda: Agenda, agora: Date, fuso:
     hoje: hoje.dia,
     agora: horaNoFuso(agora, fuso),
     tarefas: [...hoje.abertas, ...hoje.proximas, ...hoje.semPrazo],
+    recorrentes: hoje.recorrentes,
   });
   await agenda.agendar(plano);
   return plano.length;

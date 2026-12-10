@@ -90,6 +90,15 @@ describe('lerRespostaIa', () => {
       ok: true,
       proposta: { recorrencia: { tipo: 'semanal', dias: ['seg', 'qua'] } },
     });
+    const mensal = { ...ipva, titulo: 'Reunião', recorrencia: { tipo: 'mensal_semana', ordem: 1, dia: 'dom' } };
+    expect(lerRespostaIa(200, resposta(mensal))).toMatchObject({
+      ok: true,
+      proposta: { recorrencia: { tipo: 'mensal_semana', ordem: 1 } },
+    });
+    expect(lerRespostaIa(200, resposta({ ...mensal, recorrencia: { tipo: 'mensal_semana', ordem: 6, dia: 'dom' } }))).toEqual({
+      ok: false,
+      motivo: 'resposta',
+    });
     const ideia = { ...ipva, tipo: 'ideia', titulo: 'Vídeo sobre RAG' };
     expect(lerRespostaIa(200, resposta(ideia))).toMatchObject({ ok: true, proposta: { tipo: 'ideia', data: null } });
   });

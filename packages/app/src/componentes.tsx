@@ -1,4 +1,4 @@
-import { diaCurto, MAX_TITULO, somarDias } from '@my-board/core';
+import { descreverRecorrencia, diaCurto, MAX_TITULO, proximaOcorrencia, somarDias } from '@my-board/core';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { progresso } from './estado.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
@@ -50,7 +50,8 @@ export function Cabecalho({ hoje }: { hoje: Hoje }) {
 export interface Acoes {
   concluir(t: Tarefa): void;
   adiar(t: Tarefa): void;
-  salvar(t: Tarefa, mudancas: { titulo: string; prazo: string | null }): void;
+  /** Numa recorrente, só o título (sem `prazo`). */
+  salvar(t: Tarefa, mudancas: { titulo: string; prazo?: string | null }): void;
   remover(t: Tarefa): void;
 }
 
@@ -130,19 +131,22 @@ function ItemTarefa({ tarefa, dia, acoes }: { tarefa: Tarefa; dia: string; acoes
 
   const data = tarefa.prazo !== null && tarefa.prazo !== dia ? rotuloData(tarefa.prazo, dia) : null;
   const atrasada = tarefa.prazo !== null && tarefa.prazo < dia;
-  // Adiar para amanhã só faz sentido para o que vence até hoje.
-  const podeAdiar = tarefa.prazo !== null && tarefa.prazo <= dia;
+  const repete = tarefa.recorrencia ? descreverRecorrencia(tarefa.recorrencia) : null;
+  // Adiar para amanhã só faz sentido para o que vence até hoje. Recorrente não se adia:
+  // a ocorrência de hoje que ficar sem fazer não acumula.
+  const podeAdiar = tarefa.prazo !== null && tarefa.prazo <= dia && !repete;
   return (
     <li class="tarefa">
       <button type="button" class="marca" aria-label={`Concluir ${tarefa.titulo}`} onClick={() => acoes.concluir(tarefa)} />
       <button
         type="button"
         class="titulo"
-        aria-label={`${tarefa.titulo}${data ? `, ${atrasada ? 'venceu' : 'vence'} ${data}` : ''}. Editar`}
+        aria-label={`${tarefa.titulo}${data ? `, ${atrasada ? 'venceu' : 'vence'} ${data}` : ''}${repete ? `, repete ${repete}` : ''}. Editar`}
         onClick={() => setEditando(true)}
       >
         {tarefa.titulo}
         {data && <span class={atrasada ? 'data atrasada' : 'data'}> · {data}</span>}
+        {repete && <span class="data"> · 🔁 {repete}</span>}
       </button>
       {podeAdiar && (
         <button type="button" class="adiar" aria-label={`Adiar ${tarefa.titulo} para amanhã`} onClick={() => acoes.adiar(tarefa)}>
@@ -167,7 +171,7 @@ function EditarTarefa({ tarefa, acoes, fechar }: { tarefa: Tarefa; acoes: Acoes;
     const limpo = titulo.trim();
     if (!limpo) return;
     fechar();
-    acoes.salvar(tarefa, { titulo: limpo, prazo: prazo || null });
+    acoes.salvar(tarefa, tarefa.recorrencia ? { titulo: limpo } : { titulo: limpo, prazo: prazo || null });
   }
 
   return (
@@ -182,13 +186,19 @@ function EditarTarefa({ tarefa, acoes, fechar }: { tarefa: Tarefa; acoes: Acoes;
           enterKeyHint="done"
           onInput={(e) => setTitulo(e.currentTarget.value)}
         />
-        <label for={`${id}-prazo`}>Prazo</label>
-        <div class="prazo">
-          <input id={`${id}-prazo`} type="date" value={prazo} onInput={(e) => setPrazo(e.currentTarget.value)} />
-          <button type="button" class="secundario" disabled={!prazo} onClick={() => setPrazo('')}>
-            Sem prazo
-          </button>
-        </div>
+        {tarefa.recorrencia ? (
+          <p class="dica">🔁 Repete {descreverRecorrencia(tarefa.recorrencia)}. “Remover” para de repetir.</p>
+        ) : (
+          <>
+            <label for={`${id}-prazo`}>Prazo</label>
+            <div class="prazo">
+              <input id={`${id}-prazo`} type="date" value={prazo} onInput={(e) => setPrazo(e.currentTarget.value)} />
+              <button type="button" class="secundario" disabled={!prazo} onClick={() => setPrazo('')}>
+                Sem prazo
+              </button>
+            </div>
+          </>
+        )}
         <div class="botoes">
           <button
             type="button"
@@ -213,7 +223,42 @@ function EditarTarefa({ tarefa, acoes, fechar }: { tarefa: Tarefa; acoes: Acoes;
   );
 }
 
-/** Barra "Concluída · Desfazer", que some sozinha depois de alguns segundos. */
+/**
+ * As recorrentes (#13), recolhidas: como repetem, a próxima ocorrência e o botão para parar.
+ * Concluir e editar a de hoje ficam na lista do dia.
+ */
+export function SecaoRecorrentes({ tarefas, dia, parar }: { tarefas: readonly Tarefa[]; dia: string; parar(t: Tarefa): void }) {
+  if (tarefas.length === 0) return null;
+  return (
+    <details>
+      <summary>
+        <h2>Recorrentes ({tarefas.length})</h2>
+      </summary>
+      <ul>
+        {tarefas.map((t) => {
+          const repete = t.recorrencia ? descreverRecorrencia(t.recorrencia) : '';
+          const proxima = t.recorrencia && t.prazo ? proximaOcorrencia(t.recorrencia, t.prazo, somarDias(dia, 1)) : null;
+          return (
+            <li key={t.id} class="tarefa recorrente">
+              <span class="titulo">
+                {t.titulo}
+                <span class="data">
+                  {' '}
+                  · 🔁 {repete}
+                  {proxima ? ` · próxima ${rotuloData(proxima, dia)}` : ''}
+                </span>
+              </span>
+              <button type="button" class="secundario" aria-label={`Parar de repetir ${t.titulo}`} onClick={() => parar(t)}>
+                Parar
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
 /** Pergunta no pé da tela antes de uma ação em lote; fica até a pessoa responder. */
 export function BarraConfirmar({
   texto,

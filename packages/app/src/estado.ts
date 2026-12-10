@@ -14,9 +14,9 @@ export function separar(hoje: Hoje): { atrasadas: Tarefa[]; deHoje: Tarefa[] } {
   };
 }
 
-/** Nada na tela: nem para hoje, nem feita, nem para depois, nem sem prazo. */
+/** Nada na tela: nem para hoje, nem feita, nem para depois, nem sem prazo, nem recorrente. */
 export function vazio(hoje: Hoje): boolean {
-  return hoje.abertas.length + hoje.feitas.length + hoje.semPrazo.length + hoje.proximas.length === 0;
+  return hoje.abertas.length + hoje.feitas.length + hoje.semPrazo.length + hoje.proximas.length + hoje.recorrentes.length === 0;
 }
 
 /*
@@ -63,9 +63,17 @@ export function adiarLocal(hoje: Hoje, id: string, prazo: string): Hoje {
 }
 
 export function editarLocal(hoje: Hoje, tarefa: Tarefa): Hoje {
+  if (tarefa.recorrencia) {
+    // Recorrente: só o título muda, na ocorrência de hoje e na lista das recorrentes.
+    const titulo = (lista: readonly Tarefa[]) => lista.map((t) => (t.id === tarefa.id ? { ...t, titulo: tarefa.titulo } : t));
+    return { ...hoje, abertas: titulo(hoje.abertas), recorrentes: titulo(hoje.recorrentes) };
+  }
   return encontrar(hoje, tarefa.id) ? recolocar(hoje, tarefa) : hoje;
 }
 
+/** Remover uma recorrente para de repetir: some também da lista das recorrentes. */
 export function removerLocal(hoje: Hoje, id: string): Hoje {
-  return encontrar(hoje, id) ? tirar(hoje, id) : hoje;
+  const recorrente = hoje.recorrentes.some((t) => t.id === id);
+  if (!encontrar(hoje, id) && !recorrente) return hoje;
+  return { ...tirar(hoje, id), recorrentes: semEla(hoje.recorrentes, id) };
 }
