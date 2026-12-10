@@ -1,5 +1,6 @@
 import { AVISOS_PADRAO, type AvisoPlanejado, type ConfigAvisos, diaCurto, horaNoFuso, planejarAvisos } from '@my-board/core';
 import { useEffect, useState } from 'preact/hooks';
+import type { EventosAPartirDe } from './agenda.ts';
 import type { Permissao } from './avisos/aparelho.ts';
 import type { Dados } from './dados.ts';
 
@@ -19,7 +20,16 @@ function descrever(a: AvisoPlanejado, hoje: string): string {
 }
 
 /** Horários do resumo da manhã e do check-in da noite, férias e a permissão do Android. */
-export function Avisos({ dados, permissoes }: { dados: Dados; permissoes: Permissoes | null }) {
+export function Avisos({
+  dados,
+  permissoes,
+  eventos = async () => [],
+}: {
+  dados: Dados;
+  permissoes: Permissoes | null;
+  /** A agenda do aparelho (#11), que entra no resumo da manhã. */
+  eventos?: EventosAPartirDe;
+}) {
   const [salvo, setSalvo] = useState<ConfigAvisos | null>(null);
   const [permissao, setPermissao] = useState<Permissao | null>(null);
   const [proximo, setProximo] = useState<string | null>(null);
@@ -42,12 +52,15 @@ export function Avisos({ dados, permissoes }: { dados: Dados; permissoes: Permis
 
   async function atualizarProximo(c: ConfigAvisos) {
     const hoje = await dados.hoje();
+    const doCalendario = await eventos(hoje.dia);
     const [a] = planejarAvisos({
       config: c,
       hoje: hoje.dia,
       agora: horaNoFuso(new Date(), fuso()),
       tarefas: [...hoje.abertas, ...hoje.proximas, ...hoje.semPrazo],
       recorrentes: hoje.recorrentes,
+      eventos: doCalendario,
+      fuso: fuso(),
     });
     setProximo(a ? descrever(a, hoje.dia) : null);
   }

@@ -1,5 +1,6 @@
 import { descreverRecorrencia, diaCurto, MAX_TITULO, proximaOcorrencia, somarDias } from '@my-board/core';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { AgendaDeHoje } from './agenda.ts';
 import { progresso } from './estado.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
 
@@ -297,5 +298,37 @@ export function BarraDesfazer({ texto, desfazer }: { texto: string; desfazer?: (
         </button>
       )}
     </div>
+  );
+}
+
+/** Os compromissos do calendário do aparelho (#11) no dia: só leitura, sem botões. */
+export function SecaoAgenda({ agenda }: { agenda: AgendaDeHoje | null }) {
+  if (agenda === null || agenda.estado === 'desligada') return null;
+  if (agenda.estado !== 'ok') {
+    return (
+      <p class="dica agenda-problema">
+        {agenda.estado === 'sem-permissao'
+          ? 'A agenda está ligada, mas o Android não deixa mais o app ler o calendário.'
+          : 'Não foi possível ler a agenda agora.'}{' '}
+        <a href="#agenda">Ver agenda</a>
+      </p>
+    );
+  }
+  if (agenda.eventos.length === 0) return null;
+  return (
+    <section aria-label="Agenda de hoje">
+      <h2>Agenda</h2>
+      <ul>
+        {agenda.eventos.map((e) => (
+          <li key={e.id} class="tarefa evento">
+            <span class="hora-evento">{e.diaInteiro ? 'Dia todo' : (e.hora ?? (e.ate ? `até ${e.ate}` : 'O dia todo'))}</span>
+            <span class="titulo">
+              {e.titulo}
+              {!e.diaInteiro && e.hora && e.ate && <span class="data"> até {e.ate}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

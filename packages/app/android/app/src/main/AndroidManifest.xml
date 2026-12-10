@@ -53,6 +53,12 @@
     -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!--
+      Agenda (#11): só leitura, e o pedido só aparece quando a pessoa liga a agenda. Os eventos
+      não saem do aparelho nem são gravados pelo app.
+    -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
     <!-- O plugin de SQLite traz permissões de biometria para um recurso que o app não usa. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />

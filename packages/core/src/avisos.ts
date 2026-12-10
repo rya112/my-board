@@ -3,8 +3,9 @@
  * quais avisos sair, quando e com que texto. Quem agenda no aparelho é o app.
  */
 
+import { descreverEvento, type EventoAgenda, type EventoDoDia, eventosDoDia } from './agenda.ts';
 import { dataValida, horaValida } from './captura.ts';
-import { diaCurto, somarDias } from './datas.ts';
+import { diaCurto, FUSO_PADRAO, somarDias } from './datas.ts';
 import { ocorreEm } from './recorrencia.ts';
 import type { TarefaResumo } from './tarefas.ts';
 
@@ -100,6 +101,10 @@ export interface EntradaPlano {
   readonly tarefas: readonly TarefaResumo[];
   /** As recorrentes (#13), com `prazo` = primeira ocorrência: geram as ocorrências dos próximos dias. */
   readonly recorrentes?: readonly TarefaResumo[];
+  /** Eventos da agenda do aparelho (#11) nos dias do plano; entram no resumo da manhã. */
+  readonly eventos?: readonly EventoAgenda[];
+  /** Fuso do aparelho, para pôr os eventos no dia certo. */
+  readonly fuso?: string;
   readonly dias?: number;
 }
 
@@ -124,11 +129,27 @@ function linhasDe(tarefas: readonly TarefaResumo[], dia: string): string[] {
   return linhas;
 }
 
-function manha(id: number, dia: string, hora: string, tarefas: readonly TarefaResumo[], semPrazo: number): AvisoPlanejado {
+/** "📅 09:00 Reunião, 14:00 Dentista": a agenda do dia numa linha (as primeiras). */
+function linhaDaAgenda(eventos: readonly EventoDoDia[]): string[] {
+  if (eventos.length === 0) return [];
+  const primeiros = eventos.slice(0, MAX_LINHAS_AVISO).map(descreverEvento);
+  const resto = eventos.length - primeiros.length;
+  return [`📅 ${primeiros.join(', ')}${resto > 0 ? ` +${resto}` : ''}`];
+}
+
+function manha(
+  id: number,
+  dia: string,
+  hora: string,
+  tarefas: readonly TarefaResumo[],
+  semPrazo: number,
+  eventos: readonly EventoDoDia[],
+): AvisoPlanejado {
   const vencem = vencendoAte(tarefas, dia);
   const atrasadas = vencem.filter((t) => (t.prazo ?? '') < dia).length;
   const titulo = `☀️ Bom dia · ${diaCurto(dia)}`;
   const sem = semPrazo > 0 ? [`Sem prazo: ${semPrazo}`] : [];
+  const agenda = linhaDaAgenda(eventos);
   if (vencem.length === 0) {
     return {
       id,
@@ -136,8 +157,8 @@ function manha(id: number, dia: string, hora: string, tarefas: readonly TarefaRe
       dia,
       hora,
       titulo,
-      corpo: 'Nada vence hoje. ✨',
-      linhas: ['Nada vence hoje. ✨', ...sem],
+      corpo: ['Nada vence hoje. ✨', ...agenda].join(' '),
+      linhas: [...agenda, 'Nada vence hoje. ✨', ...sem],
       acoes: null,
       tarefaId: null,
     };
@@ -150,8 +171,8 @@ function manha(id: number, dia: string, hora: string, tarefas: readonly TarefaRe
     dia,
     hora,
     titulo,
-    corpo: `${cabeca}: ${vencem.map((t) => t.titulo).join(', ')}`,
-    linhas: [`${cabeca}:`, ...linhasDe(vencem, dia), ...sem],
+    corpo: [`${cabeca}: ${vencem.map((t) => t.titulo).join(', ')}`, ...agenda].join(' '),
+    linhas: [...agenda, `${cabeca}:`, ...linhasDe(vencem, dia), ...sem],
     acoes: unica ? 'tarefa' : null,
     tarefaId: unica?.id ?? null,
   };
@@ -191,6 +212,8 @@ export function planejarAvisos({
   agora,
   tarefas: abertas,
   recorrentes = [],
+  eventos = [],
+  fuso = FUSO_PADRAO,
   dias = DIAS_AGENDADOS,
 }: EntradaPlano): AvisoPlanejado[] {
   if (!config.ligados) return [];
@@ -206,7 +229,7 @@ export function planejarAvisos({
     const tarefas = doDia.length > 0 ? [...abertas, ...doDia] : abertas;
     const futuro = (hora: string) => i > 0 || hora > agora;
     if (config.manha !== null && futuro(config.manha)) {
-      plano.push(manha(ID_AVISOS_MIN + i * 2, dia, config.manha, tarefas, semPrazo));
+      plano.push(manha(ID_AVISOS_MIN + i * 2, dia, config.manha, tarefas, semPrazo, eventosDoDia(eventos, dia, fuso)));
     }
     if (config.noite !== null && futuro(config.noite)) {
       const n = noite(ID_AVISOS_MIN + i * 2 + 1, dia, config.noite, tarefas);

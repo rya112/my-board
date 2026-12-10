@@ -3,6 +3,16 @@ export const ESFORCOS = ['P', 'M', 'G'] as const;
 export type Esforco = (typeof ESFORCOS)[number];
 
 export {
+  AGENDA_PADRAO,
+  type ConfigAgenda,
+  descreverEvento,
+  type EventoAgenda,
+  type EventoDoDia,
+  eventosDoDia,
+  janelaDaAgenda,
+  lerConfigAgenda,
+} from './agenda.ts';
+export {
   type AcoesDoAviso,
   AVISOS_PADRAO,
   type AvisoPlanejado,

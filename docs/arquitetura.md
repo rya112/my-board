@@ -18,7 +18,7 @@ Não existe "modo avançado" com servidor: o código do servidor e do bot sai do
 | Dados | SQLite dentro do app; a lógica de `core` roda no aparelho |
 | Lembretes | Notificações agendadas no próprio celular, sem serviço de push ([avisos](avisos.md)) |
 | Captura | Regras locais; IA opcional com a chave da própria pessoa ([IA](ia.md)) |
-| Agenda | Calendário do aparelho (as contas que o celular já sincroniza), sem OAuth |
+| Agenda | Calendário do aparelho (as contas que o celular já sincroniza), só leitura e sem OAuth ([agenda](agenda.md)) |
 | Backup | Arquivo criptografado com senha, guardado onde a pessoa quiser ([backup](backup.md)) |
 | Distribuição | APK assinado no GitHub Releases, com checksum e certificado para conferir ([versões](release.md)); F-Droid e Play Store depois |
 | Vários aparelhos e família | Depois: sincronização com criptografia de ponta a ponta |
@@ -30,11 +30,13 @@ Não existe "modo avançado" com servidor: o código do servidor e do bot sai do
 | Nada | — | Uso padrão |
 | Texto de uma captura e a data de hoje | Anthropic (API) | Só com a IA ligada e a chave da pessoa; pela API, os dados não são usados para treino por padrão |
 | Arquivo de backup | Onde a pessoa escolher | Só quando ela exporta; vai criptografado |
-| Eventos da agenda | Continuam nas contas do aparelho (Google, Outlook…) | O app só lê o que o celular já tem |
+| Eventos da agenda | Não saem: continuam nas contas do aparelho (Google, Outlook…) | O app só lê o que o celular já tem, não grava e não põe no backup |
 
 O backup automático do Android (que copia dados de apps para o Google Drive sem criptografia de ponta a ponta) fica desligado para o app.
 
 O APK tem a permissão de internet só por causa da captura com IA. Quem acessa a rede é o lado nativo, e só para `api.anthropic.com`, por HTTPS. O WebView, onde roda a interface, não acessa rede nenhuma. Detalhes em [IA](ia.md).
+
+A outra permissão é a leitura da agenda (`READ_CALENDAR`), pedida só quando a pessoa liga a agenda. Detalhes em [agenda](agenda.md).
 
 ## Banco do aparelho
 

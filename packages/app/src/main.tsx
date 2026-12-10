@@ -2,9 +2,11 @@ import { Capacitor } from '@capacitor/core';
 import { diaNoFuso } from '@my-board/core';
 import { render } from 'preact';
 import { lazy, Suspense } from 'preact/compat';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { Agenda } from './Agenda.tsx';
 import { App, type DaNotificacao } from './App.tsx';
 import { Avisos, type Permissoes } from './Avisos.tsx';
+import { agendaDeHoje, agendaDoAparelho, eventosParaAvisos } from './agenda.ts';
 import { executarAcao } from './avisos/acoes.ts';
 import type { AcaoDeAviso } from './avisos/notificacoes.ts';
 import { Backup } from './Backup.tsx';
@@ -28,6 +30,9 @@ const fusoDoAparelho = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 function diaDeHoje(): string {
   return diaNoFuso(new Date(), fusoDoAparelho());
 }
+
+/** O calendário do aparelho (#11), só leitura; no navegador, uma agenda de exemplo. */
+const calendario = agendaDoAparelho(diaDeHoje);
 
 interface Abertos {
   readonly dados: Dados;
@@ -73,7 +78,14 @@ async function abrirDados(): Promise<Abertos> {
   );
   const agenda = { permissao: aparelho.permissaoDosAvisos, agendar: aparelho.agendarNoAparelho };
   const disparar = coalescer(
-    () => reagendar(dados, agenda, new Date(), fusoDoAparelho()),
+    () =>
+      reagendar(
+        dados,
+        agenda,
+        new Date(),
+        fusoDoAparelho(),
+        eventosParaAvisos(calendario, () => dados.configAgenda()),
+      ),
     (e) => console.error('Não foi possível agendar os avisos', e),
   );
   void disparar();
@@ -94,6 +106,11 @@ function Raiz() {
   const fila = useRef<AcaoDeAviso[]>([]);
   const [naFila, setNaFila] = useState(0);
   const dados = abertos?.dados ?? null;
+  const agendaDoDia = useMemo(
+    () => (dados ? async (dia: string) => agendaDeHoje(calendario, await dados.configAgenda(), dia, fusoDoAparelho()) : undefined),
+    [dados],
+  );
+  const eventos = useMemo(() => (dados ? eventosParaAvisos(calendario, () => dados.configAgenda()) : undefined), [dados]);
   const [erro, setErro] = useState<string | null>(null);
   const [compartilhado, setCompartilhado] = useState<Compartilhado | null>(null);
 
@@ -156,11 +173,19 @@ function Raiz() {
   }
   if (!dados) return <main class="aviso">Carregando…</main>;
   if (rota === '#ideias') return <Ideias dados={dados} />;
-  if (rota === '#avisos') return <Avisos dados={dados} permissoes={abertos?.permissoes ?? null} />;
+  if (rota === '#avisos') return <Avisos dados={dados} permissoes={abertos?.permissoes ?? null} {...(eventos ? { eventos } : {})} />;
+  if (rota === '#agenda') return <Agenda dados={dados} agenda={calendario} />;
   if (rota === '#backup') return <Backup dados={dados} />;
   if (rota === '#ia') return <Ia dados={dados} ia={ia} />;
   return (
-    <App dados={dados} ia={ia} compartilhado={compartilhado} compartilhadoUsado={() => setCompartilhado(null)} notificacao={notificacao} />
+    <App
+      dados={dados}
+      ia={ia}
+      compartilhado={compartilhado}
+      compartilhadoUsado={() => setCompartilhado(null)}
+      notificacao={notificacao}
+      {...(agendaDoDia ? { agendaDoDia } : {})}
+    />
   );
 }
 

@@ -10,6 +10,8 @@
 # 6a. cria uma tarefa recorrente, fecha o app e confere que a regra voltou do banco;
 # 6b. liga a IA com uma chave de teste: a chave fica cifrada e a captura chama a API de
 #    verdade, que recusa a chave; a captura cai nas regras do aparelho com o aviso;
+# 6c. cria um evento num calendário local, liga a agenda (tocando no pedido de permissão do
+#    Android) e confere o evento na tela Hoje; o app não pede escrita na agenda;
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
 #    app não é depurável.
 set -euo pipefail
@@ -284,6 +286,37 @@ js "(() => {
 esperar 'A Anthropic recusou a chave' || falhar "A captura não avisou que a IA recusou a chave."
 grep -q 'Criar a tarefa' emulador/texto.txt || esperar 'Criar a tarefa' || falhar "A captura não caiu nas regras do aparelho."
 echo "IA: chave cifrada no aparelho; a API respondeu pelo lado nativo e a captura usou as regras locais."
+
+# Agenda (#11). Um calendário local (como o de um app de calendário sem conta) com um evento
+# que começa agora, criados pelo provedor do Android com o usuário do adb.
+if grep -q 'android.permission.WRITE_CALENDAR' <<<"$(adb shell dumpsys package "$pacote")"; then falhar "O app pede escrita na agenda."; fi
+evento=EventoDoEmulador
+adb shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=fumaca&account_type=LOCAL' \
+  --bind account_name:s:fumaca --bind account_type:s:LOCAL --bind name:s:Fumaca --bind calendar_displayName:s:Fumaca \
+  --bind calendar_color:i:-16776961 --bind calendar_access_level:i:700 --bind ownerAccount:s:fumaca \
+  --bind visible:i:1 --bind sync_events:i:1" || falhar "Não deu para criar o calendário de teste."
+calendario_id=$(adb shell "content query --uri content://com.android.calendar/calendars --projection _id --where \"name='Fumaca'\"" |
+  grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+[ -n "$calendario_id" ] || falhar "O calendário de teste não apareceu no provedor."
+inicio=$(( $(adb shell date +%s | tr -d '\r') * 1000 ))
+adb shell "content insert --uri content://com.android.calendar/events --bind calendar_id:l:$calendario_id \
+  --bind title:s:$evento --bind dtstart:l:$inicio --bind dtend:l:$((inicio + 30 * 60 * 1000)) --bind eventTimezone:s:UTC" ||
+  falhar "Não deu para criar o evento de teste."
+js 'location.hash = "#hoje"' >/dev/null || falhar "Não deu para voltar para Hoje."
+esperar 'Anotar' || falhar "A tela Hoje não voltou."
+if grep -q "$evento" emulador/texto.txt; then falhar "A agenda desligada mostrou um evento."; fi
+js 'location.hash = "#agenda"' >/dev/null || falhar "Não deu para abrir a tela Agenda."
+esperar 'Ligar agenda' || falhar "A tela Agenda não apareceu."
+js "[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Ligar agenda').scrollIntoView({ block: 'center' })" >/dev/null || true
+sleep 1
+tocar 'text="Ligar agenda"' || falhar "Botão Ligar agenda não encontrado."
+# O pedido do Android é uma janela do sistema: toca em "Permitir".
+tocar 'resource-id="com.android.permissioncontroller:id/permission_allow_button"' || falhar "O Android não pediu a permissão da agenda."
+esperar 'Desligar agenda' || falhar "A agenda não ligou depois da permissão."
+grep -q 'Fumaca' emulador/texto.txt || esperar 'Fumaca' || falhar "O calendário de teste não apareceu na lista."
+js 'location.hash = "#hoje"' >/dev/null || falhar "Não deu para voltar para Hoje."
+esperar "$evento" || falhar "O evento da agenda não apareceu na tela Hoje."
+echo "Agenda: permissão pedida ao ligar, calendário listado e evento do dia na tela Hoje."
 
 if [ -n "$apk_release" ]; then
   # Outra assinatura: o Android só aceita por cima depois de desinstalar.

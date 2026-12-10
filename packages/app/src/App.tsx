@@ -1,8 +1,19 @@
 import { type ConfigBackup, lembrarBackup, type Proposta, somarDias } from '@my-board/core';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { AgendaDeHoje } from './agenda.ts';
 import type { ResultadoDaAcao } from './avisos/acoes.ts';
 import { Captura, type Compartilhado } from './Captura.tsx';
-import { type Acoes, Aviso, BarraConfirmar, BarraDesfazer, Cabecalho, Feitas, Secao, SecaoRecorrentes } from './componentes.tsx';
+import {
+  type Acoes,
+  Aviso,
+  BarraConfirmar,
+  BarraDesfazer,
+  Cabecalho,
+  Feitas,
+  Secao,
+  SecaoAgenda,
+  SecaoRecorrentes,
+} from './componentes.tsx';
 import type { Dados } from './dados.ts';
 import { adiarLocal, concluirLocal, editarLocal, removerLocal, separar, vazio } from './estado.ts';
 import { type Ia, interpretarCaptura, semIa } from './ia.ts';
@@ -42,6 +53,7 @@ export function App({
   compartilhado,
   compartilhadoUsado,
   notificacao,
+  agendaDoDia,
 }: {
   dados: Dados;
   /** A IA da captura (#41); sem ela, só as regras do aparelho. */
@@ -49,6 +61,8 @@ export function App({
   compartilhado?: Compartilhado | null;
   compartilhadoUsado?: () => void;
   notificacao?: DaNotificacao | null;
+  /** A agenda do aparelho (#11) num dia; sem ela, a tela não mostra eventos. */
+  agendaDoDia?: (dia: string) => Promise<AgendaDeHoje>;
 }) {
   const [hoje, setHoje] = useState<Hoje | null>(null);
   const [backup, setBackup] = useState<ConfigBackup | null>(null);
@@ -57,6 +71,28 @@ export function App({
   // Ação em lote pedida pela notificação, esperando o "sim" da pessoa.
   const [lote, setLote] = useState<ResultadoDaAcao | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [agenda, setAgenda] = useState<AgendaDeHoje | null>(null);
+  const dia = hoje?.dia;
+
+  // A agenda muda fora do app: lê de novo ao voltar para ele.
+  useEffect(() => {
+    if (!dia || !agendaDoDia) return;
+    let vivo = true;
+    const ler = () =>
+      agendaDoDia(dia).then(
+        (a) => vivo && setAgenda(a),
+        () => vivo && setAgenda({ estado: 'falhou' }),
+      );
+    void ler();
+    const voltou = () => {
+      if (document.visibilityState === 'visible') void ler();
+    };
+    document.addEventListener('visibilitychange', voltou);
+    return () => {
+      vivo = false;
+      document.removeEventListener('visibilitychange', voltou);
+    };
+  }, [dia, agendaDoDia]);
 
   async function carregar() {
     try {
@@ -205,6 +241,7 @@ export function App({
       ) : (
         hoje.abertas.length === 0 && hoje.feitas.length === 0 && <p class="vazio">Nada vence hoje. ✨</p>
       )}
+      <SecaoAgenda agenda={agenda} />
       <Secao titulo="Atrasadas" tarefas={atrasadas} dia={hoje.dia} acoes={acoes} />
       <Secao titulo="Hoje" tarefas={deHoje} dia={hoje.dia} acoes={acoes} />
       <Feitas tarefas={hoje.feitas} />
@@ -212,8 +249,8 @@ export function App({
       <Secao titulo="Sem prazo" tarefas={hoje.semPrazo} dia={hoje.dia} acoes={acoes} recolhida />
       <SecaoRecorrentes tarefas={hoje.recorrentes} dia={hoje.dia} parar={(t) => void acoes.remover(t)} />
       <p class="rodape">
-        <a href="#avisos">🔔 Avisos</a> · <a href="#backup">💾 Backup</a> · <a href="#ia">✨ IA</a> · <a href="#diagnostico">Diagnóstico</a>{' '}
-        · <Versao />
+        <a href="#avisos">🔔 Avisos</a> · <a href="#backup">💾 Backup</a> · <a href="#ia">✨ IA</a> · <a href="#agenda">📅 Agenda</a> ·{' '}
+        <a href="#diagnostico">Diagnóstico</a> · <Versao />
       </p>
       {lote && confirmarLote ? (
         <BarraConfirmar

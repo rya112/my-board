@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         // Plugins próprios do app: registrados antes do super.onCreate, que cria a ponte.
         registerPlugin(CompartilharPlugin.class);
         registerPlugin(IaPlugin.class);
+        registerPlugin(CalendarioPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
