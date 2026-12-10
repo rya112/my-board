@@ -24,6 +24,6 @@ O XP fica numa tabela que só aceita inserção (`xp_lancamentos`, no banco do c
 
 Desfazer uma conclusão não apaga nada: gera um **estorno**, um lançamento com o valor inverso, no mesmo dia em que o XP tinha entrado. Assim o saldo de cada dia continua certo. Concluir de novo rende de novo.
 
-Os únicos lançamentos negativos são os estornos (e, quando vier a loja de recompensas, os resgates que você fizer). Não existe perda de pontos por atraso.
+Os únicos lançamentos negativos são os estornos e os resgates que você fizer na [loja de recompensas](progresso.md). Não existe perda de pontos por atraso. Na tela ⭐ XP, "Hoje" é o que você ganhou no dia e "Total" é o saldo, já descontados os resgates.
 
 O livro vai no [backup](backup.md). Um backup feito antes do XP restaura com o livro vazio: conclusões antigas não rendem XP retroativo.

@@ -253,8 +253,8 @@ export function App({
       <SecaoRecorrentes tarefas={hoje.recorrentes} dia={hoje.dia} parar={(t) => void acoes.remover(t)} />
       <p class="rodape">
         <a href="#avisos">🔔 Avisos</a> · <a href="#backup">💾 Backup</a> · <a href="#ia">✨ IA</a> · <a href="#agenda">📅 Agenda</a> ·{' '}
-        <a href="#rotina">🔁 Rotina</a> · <a href="#xp">⭐ XP</a> · <a href="#semana">🏁 Semana</a> · <a href="#diagnostico">Diagnóstico</a>{' '}
-        · <Versao />
+        <a href="#rotina">🔁 Rotina</a> · <a href="#xp">⭐ XP</a> · <a href="#semana">🏁 Semana</a> · <a href="#progresso">📈 Progresso</a>{' '}
+        · <a href="#diagnostico">Diagnóstico</a> · <Versao />
       </p>
       {lote && confirmarLote ? (
         <BarraConfirmar

@@ -16,6 +16,8 @@
 #    duplicam ao reabrir, acompanham a edição e somem ao desligar; o outro calendário não muda;
 # 6e. a tela XP abre com o saldo do livro-razão (a migração 2 rodou no SQLite do aparelho);
 # 6f. a tela Semana liga a contagem (a migração 3 rodou: a tabela das semanas fechadas existe);
+# 6g. a tela Progresso abre (a migração 4 rodou: a lista de resgates lê a coluna nova) e
+#     grava uma recompensa na loja;
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
 #    app não é depurável.
 set -euo pipefail
@@ -402,6 +404,17 @@ esperar 'Semana desligada.' || falhar "A tela Semana não abriu."
 clicar_botao 'Ligar a semana' || falhar "Botão Ligar a semana não encontrado."
 esperar 'A contagem começa hoje.' || falhar "A semana não ligou."
 echo "Semana: ligada, $(grep -o '#estudo: [0-9]* de [0-9]* dias úteis' emulador/texto.txt)."
+
+# Progresso (#16): os resgates leem xp_lancamentos.descricao, criada pela migração 4.
+js 'location.hash = "#progresso"' >/dev/null || falhar "Não deu para abrir a tela Progresso."
+esperar 'Nenhum resgate ainda.' || falhar "A tela Progresso não abriu."
+clicar_botao 'Nova recompensa' || falhar "Botão Nova recompensa não encontrado."
+sleep 1
+preencher '#recompensa-nome-0' 'Um livro' || falhar "Não deu para preencher a recompensa."
+sleep 1
+clicar_botao 'Salvar loja' || falhar "Botão Salvar loja não encontrado."
+esperar 'Loja salva.' || falhar "A loja não foi salva."
+echo "Progresso: $(grep -o 'Nível [0-9]* · [0-9]* XP ganhos' emulador/texto.txt), loja com uma recompensa."
 
 if [ -n "$apk_release" ]; then
   # Outra assinatura: o Android só aceita por cima depois de desinstalar.

@@ -16,6 +16,7 @@ import { type Dados, dadosDoRepositorio, dadosEmMemoria, tarefasDeExemplo } from
 import { Ia } from './Ia.tsx';
 import { Ideias } from './Ideias.tsx';
 import { iaDoAparelho } from './ia.ts';
+import { Progresso } from './Progresso.tsx';
 import { Rotina } from './Rotina.tsx';
 import { type ResultadoRotina, rotinaDeExemplo, rotinaDoAparelho, sincronizarRotina, somarRodadas } from './rotina.ts';
 import { Semana } from './Semana.tsx';
@@ -106,7 +107,7 @@ async function abrirDados(): Promise<Abertos> {
     { criarRepositorioIdeias },
     { criarRepositorioConfiguracoes },
     { exportarBanco, restaurarBanco },
-    { saldoXp },
+    { repositorioXp },
     { repositorioSemanas },
   ] = await Promise.all([
     import('./banco/capacitor.ts'),
@@ -129,7 +130,7 @@ async function abrirDados(): Promise<Abertos> {
       ideias: criarRepositorioIdeias(banco, relogio),
       configuracoes: criarRepositorioConfiguracoes(banco, relogio),
       backup: { exportar: () => exportarBanco(banco, new Date()), restaurar: (c) => restaurarBanco(banco, c) },
-      xp: { saldo: (dia) => saldoXp(banco, dia) },
+      xp: repositorioXp(banco, relogio),
       semanas: repositorioSemanas(banco),
     },
     diaDeHoje,
@@ -243,6 +244,7 @@ function Raiz() {
   if (rota === '#agenda') return <Agenda dados={dados} agenda={calendario} />;
   if (rota === '#xp') return <Xp dados={dados} />;
   if (rota === '#semana') return <Semana dados={dados} ferias={feriasDoAparelho(dados, calendario, fusoDoAparelho)} />;
+  if (rota === '#progresso') return <Progresso dados={dados} ferias={feriasDoAparelho(dados, calendario, fusoDoAparelho)} />;
   if (rota === '#rotina' && abertos) {
     return <Rotina dados={dados} calendario={calendarioRotina} sincronizar={abertos.sincronizarRotina} />;
   }

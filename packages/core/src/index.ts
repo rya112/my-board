@@ -94,6 +94,30 @@ export {
 } from './ia.ts';
 export type { Ideia, RepositorioIdeias } from './ideias.ts';
 export { lerRecorrencia, propostaSimples } from './interpretar.ts';
+export {
+  type CelulaDoMapa,
+  CUSTO_MAX,
+  type EstadoNoMapa,
+  type EstagioDaArvore,
+  estagioDaArvore,
+  inicioDoMapa,
+  intensidade,
+  lerRecompensas,
+  MAX_RECOMPENSAS,
+  mapaDasSemanas,
+  mapaDosDias,
+  motivoParaNaoResgatar,
+  type Nivel,
+  NOME_RECOMPENSA_MAX,
+  nivelDoXp,
+  RECOMPENSAS_PADRAO,
+  type Recompensa,
+  type Resgate,
+  SEMANAS_NO_MAPA,
+  type SemanaNoMapa,
+  validarRecompensas,
+  XP_POR_NIVEL,
+} from './progresso.ts';
 export { ocorreEm, proximaOcorrencia } from './recorrencia.ts';
 export {
   type BlocoRotina,

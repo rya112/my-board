@@ -7,7 +7,7 @@ import { criarRepositorioIdeias } from '../src/banco/ideias.ts';
 import { migrar } from '../src/banco/migracoes.ts';
 import { repositorioSemanas } from '../src/banco/semanas.ts';
 import { criarRepositorioTarefas } from '../src/banco/tarefas.ts';
-import { saldoXp } from '../src/banco/xp.ts';
+import { repositorioXp } from '../src/banco/xp.ts';
 import { type Dados, dadosDoRepositorio, dadosEmMemoria } from '../src/dados.ts';
 import { bancoEmMemoria } from './apoio/sqlite-node.ts';
 
@@ -36,7 +36,7 @@ function noBanco(relogio: { dia: string }): () => Promise<Dados> {
         ideias: criarRepositorioIdeias(banco, r, novoId),
         configuracoes: criarRepositorioConfiguracoes(banco, r),
         backup: { exportar: () => exportarBanco(banco, r.agora()), restaurar: (c) => restaurarBanco(banco, c) },
-        xp: { saldo: (dia: string) => saldoXp(banco, dia) },
+        xp: repositorioXp(banco, r),
         semanas: repositorioSemanas(banco),
       },
       () => relogio.dia,
