@@ -16,6 +16,7 @@ import { type Dados, dadosDoRepositorio, dadosEmMemoria, tarefasDeExemplo } from
 import { Ia } from './Ia.tsx';
 import { Ideias } from './Ideias.tsx';
 import { iaDoAparelho } from './ia.ts';
+import { Missoes } from './Missoes.tsx';
 import { Progresso } from './Progresso.tsx';
 import { Rotina } from './Rotina.tsx';
 import { type ResultadoRotina, rotinaDeExemplo, rotinaDoAparelho, sincronizarRotina, somarRodadas } from './rotina.ts';
@@ -244,6 +245,7 @@ function Raiz() {
   if (rota === '#agenda') return <Agenda dados={dados} agenda={calendario} />;
   if (rota === '#xp') return <Xp dados={dados} />;
   if (rota === '#semana') return <Semana dados={dados} ferias={feriasDoAparelho(dados, calendario, fusoDoAparelho)} />;
+  if (rota === '#missoes') return <Missoes dados={dados} />;
   if (rota === '#progresso') return <Progresso dados={dados} ferias={feriasDoAparelho(dados, calendario, fusoDoAparelho)} />;
   if (rota === '#rotina' && abertos) {
     return <Rotina dados={dados} calendario={calendarioRotina} sincronizar={abertos.sincronizarRotina} />;

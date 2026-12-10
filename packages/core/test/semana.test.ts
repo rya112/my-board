@@ -202,4 +202,11 @@ describe('planejarAvisoDaSemana', () => {
     expect(planejarAvisoDaSemana({ ...base, hoje: dia(6), agora: '19:00' })).toBeNull();
     expect(planejarAvisoDaSemana({ ...base, hoje: dia(6), agora: '18:59' })).not.toBeNull();
   });
+
+  it('lembra as missões (#17) que faltam marcar', () => {
+    const aviso = planejarAvisoDaSemana({ ...base, missoesPendentes: ['Peça da semana publicada', 'Pós 5/5'] });
+    expect(aviso?.linhas.at(-1)).toBe('Missões: falta Peça da semana publicada · Pós 5/5.');
+    expect(aviso?.corpo).toMatch(/Missões: falta Peça da semana publicada · Pós 5\/5\.$/);
+    expect(planejarAvisoDaSemana({ ...base, missoesPendentes: [] })?.linhas.some((l) => l.startsWith('Missões'))).toBe(false);
+  });
 });

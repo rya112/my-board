@@ -16,6 +16,7 @@ Baixe o APK em [Releases](https://github.com/rya112/my-board/releases). Antes de
 - O XP é configurável, cada regra pode ser desligada, e atraso nunca tira pontos ([docs/xp.md](docs/xp.md)).
 - A sequência é de semanas, não de dias: férias e pausa congelam a semana em vez de quebrar a sequência ([docs/semana.md](docs/semana.md)).
 - Nível, mapas de calor e uma loja de recompensas que você define; resgatar gasta saldo, mas não tira nível ([docs/progresso.md](docs/progresso.md)).
+- Missões semanais da frente em foco, com XP extra e prazo até domingo; o quadro de conteúdo continua fora do app ([docs/missoes.md](docs/missoes.md)).
 - A rotina é opcional e escreve só num calendário "Rotina" local, que o app cria ([docs/rotina.md](docs/rotina.md)).
 - O backup é um arquivo criptografado com senha, guardado onde você escolher.
 

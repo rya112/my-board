@@ -922,3 +922,27 @@ fieldset.tipo label {
   border-radius: 0;
   overflow: visible;
 }
+
+/* Missões semanais (#17). */
+.lista-missoes {
+  background: none;
+  border-radius: 0;
+  overflow: visible;
+  display: grid;
+  gap: 8px;
+}
+
+.missao {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--fundo-secao);
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+}
+
+.missao.feita {
+  border-color: var(--destaque);
+}

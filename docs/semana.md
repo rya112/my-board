@@ -54,6 +54,8 @@ Com os avisos ligados, sai uma notificação no domingo (padrão 19:00, ou sem a
 - **🗓️ Fechando a semana**: o que falta e que dá até meia-noite.
 - **🧊 Semana com descanso**: a semana tem dias congelados e não quebra a sequência.
 
+Se houver [missões](missoes.md) ainda não marcadas, o aviso termina com uma linha sobre elas.
+
 O texto é refeito a cada conclusão, então sai com o que valer na hora. O aviso não sai em pausa, nem quando o domingo cai nas férias de 🔔 Avisos.
 
 Código: as regras ficam em `packages/core/src/semana.ts`. O fechamento e o aviso ficam em `packages/app/src/semana.ts`, e a consulta no banco em `packages/app/src/banco/semanas.ts`.
