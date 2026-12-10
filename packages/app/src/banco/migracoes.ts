@@ -60,7 +60,58 @@ export const MIGRACOES: readonly string[] = [
     atualizada_em text not null
   );
   `,
+  // 2: livro-razão do XP (#14). Só inserção: desfazer uma conclusão é um estorno, nunca um apagar.
+  // motivo: 'conclusao' ou 'estorno' (mais tarde, missões e resgates). Sem CHECK no motivo,
+  // para os próximos não pedirem a tabela refeita.
+  `
+  create table xp_lancamentos (
+    id text primary key not null,
+    tarefa_id text references tarefas (id) on delete restrict,
+    ocorrencia text check (ocorrencia is null or ${DIA('ocorrencia')}),
+    dia text not null check (${DIA('dia')}),
+    pontos integer not null check (typeof(pontos) = 'integer'),
+    motivo text not null check (length(motivo) > 0),
+    regra text,
+    registrado_em text not null
+  );
+  create index xp_lancamentos_dia on xp_lancamentos (dia);
+  create index xp_lancamentos_tarefa on xp_lancamentos (tarefa_id, ocorrencia);
+  create trigger xp_lancamentos_somente_insercao before update on xp_lancamentos
+  begin
+    select raise(abort, 'xp_lancamentos só aceita inserção');
+  end;
+  create trigger xp_lancamentos_sem_exclusao before delete on xp_lancamentos
+  begin
+    select raise(abort, 'xp_lancamentos só aceita inserção');
+  end;
+  `,
 ];
+
+/**
+ * Backups de versões anteriores do banco, convertidos para a atual. Cada passo leva da versão
+ * N para a N+1; uma versão sem passo aqui não se converte.
+ */
+const CONVERSOES: Readonly<Record<number, (tabelas: Readonly<Record<string, readonly unknown[]>>) => Record<string, readonly unknown[]>>> =
+  {
+    // 1 → 2: o livro do XP começa vazio (as conclusões antigas não rendem XP retroativo).
+    1: (tabelas) => ({ ...tabelas, xp_lancamentos: [] }),
+  };
+
+/** O backup no formato da versão `para`, ou o motivo de não dar. */
+export function converterBackup<T extends { esquema: number; tabelas: Readonly<Record<string, readonly unknown[]>> }>(
+  conteudo: T,
+  para: number,
+): T {
+  if (conteudo.esquema > para)
+    throw new Error('Este backup foi feito por uma versão mais nova do My Board. Atualize o app para restaurar.');
+  let atual = conteudo;
+  for (let v = conteudo.esquema; v < para; v++) {
+    const passo = CONVERSOES[v];
+    if (!passo) throw new Error(`Este backup usa o banco na versão ${conteudo.esquema}, que este app não sabe converter.`);
+    atual = { ...atual, esquema: v + 1, tabelas: passo(atual.tabelas) };
+  }
+  return atual;
+}
 
 export class BancoMaisNovo extends Error {
   readonly versao: number;

@@ -6,6 +6,7 @@ import { criarRepositorioConfiguracoes } from '../src/banco/configuracoes.ts';
 import { criarRepositorioIdeias } from '../src/banco/ideias.ts';
 import { migrar } from '../src/banco/migracoes.ts';
 import { criarRepositorioTarefas } from '../src/banco/tarefas.ts';
+import { saldoXp } from '../src/banco/xp.ts';
 import { type Dados, dadosDoRepositorio, dadosEmMemoria } from '../src/dados.ts';
 import { bancoEmMemoria } from './apoio/sqlite-node.ts';
 
@@ -34,6 +35,7 @@ function noBanco(relogio: { dia: string }): () => Promise<Dados> {
         ideias: criarRepositorioIdeias(banco, r, novoId),
         configuracoes: criarRepositorioConfiguracoes(banco, r),
         backup: { exportar: () => exportarBanco(banco, r.agora()), restaurar: (c) => restaurarBanco(banco, c) },
+        xp: { saldo: (dia: string) => saldoXp(banco, dia) },
       },
       () => relogio.dia,
     );
@@ -133,7 +135,7 @@ for (const [nome, criar] of [
       expect(depois.proximas.map((t) => t.id)).toEqual([luz?.id]);
 
       const concluir = await executarAcao(dados, { tipo: 'concluir', tarefaId: rec?.id ?? '' });
-      expect(concluir.texto).toBe('Concluída: Academia');
+      expect(concluir.texto).toBe('Concluída: Academia · sem XP: concluída logo depois de criada');
       expect((await dados.hoje()).feitas).toMatchObject([{ id: rec?.id }]);
     });
   });

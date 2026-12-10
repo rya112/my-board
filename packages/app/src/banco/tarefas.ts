@@ -9,6 +9,7 @@ import {
   type TarefaResumo,
 } from '@my-board/core';
 import type { Banco, Executor } from './banco.ts';
+import { estornarConclusao, lancarConclusao } from './xp.ts';
 
 /** De onde vêm o instante e o dia de hoje (no fuso do aparelho). Nos testes, um relógio fixo. */
 export interface Relogio {
@@ -74,9 +75,22 @@ export function criarRepositorioTarefas(
   relogio: Relogio,
   novoId: () => string = () => crypto.randomUUID(),
 ): RepositorioTarefas {
-  async function linha(tx: Executor, id: string): Promise<(Linha & { estado: string }) | undefined> {
-    const [l] = await tx.consultar<Linha & { estado: string }>(`select ${RESUMO}, estado from tarefas where id = ?`, [id]);
+  async function linha(tx: Executor, id: string): Promise<(Linha & { estado: string; criada_em: string }) | undefined> {
+    const [l] = await tx.consultar<Linha & { estado: string; criada_em: string }>(
+      `select ${RESUMO}, estado, criada_em from tarefas where id = ?`,
+      [id],
+    );
     return l;
+  }
+
+  /** O XP da conclusão (#14), na mesma transação. */
+  function lancar(tx: Executor, atual: Linha & { criada_em: string }, ocorrencia: string | null) {
+    return lancarConclusao(
+      tx,
+      { novoId, agora: relogio.agora(), dia: relogio.dia() },
+      { id: atual.id, titulo: atual.titulo, esforco: atual.esforco, criadaEm: atual.criada_em },
+      ocorrencia,
+    );
   }
 
   /**
@@ -191,12 +205,12 @@ export function criarRepositorioTarefas(
           if (!ocorreEm(lerRecorrencia(atual.recorrencia) as Recorrencia, atual.prazo as string, hoje)) return null;
           if ((await estadoDasOcorrencias(tx, hoje, [id])).get(id) === 'concluida') return null;
           await registrar(tx, id, hoje, 'concluida');
-          return { ...resumo(atual), prazo: hoje };
+          return { ...resumo(atual), prazo: hoje, xp: await lancar(tx, atual, hoje) };
         }
         const tarefa = await mudarAberta(tx, id, `estado = 'concluida'`, []);
-        if (!tarefa) return null;
+        if (!tarefa || !atual) return null;
         await registrar(tx, id, tarefa.prazo, 'concluida');
-        return tarefa;
+        return { ...tarefa, xp: await lancar(tx, atual, null) };
       });
     },
 
@@ -240,11 +254,15 @@ export function criarRepositorioTarefas(
           const estado = (await estadoDasOcorrencias(tx, hoje, [id])).get(id);
           if (estado !== 'concluida') return null;
           await registrar(tx, id, hoje, 'desfeita');
+          await estornarConclusao(tx, { novoId, agora: relogio.agora() }, id, hoje);
           return { ...resumo(atual), prazo: hoje };
         }
         await tx.executar(`update tarefas set estado = 'aberta', atualizada_em = ? where id = ?`, [relogio.agora().toISOString(), id]);
         // A conclusão continua no livro; desfazer é um evento novo.
-        if (atual.estado === 'concluida') await registrar(tx, id, atual.prazo, 'desfeita');
+        if (atual.estado === 'concluida') {
+          await registrar(tx, id, atual.prazo, 'desfeita');
+          await estornarConclusao(tx, { novoId, agora: relogio.agora() }, id, null);
+        }
         const l = await linha(tx, id);
         return l ? resumo(l) : null;
       });

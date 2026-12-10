@@ -44,7 +44,7 @@ describe('migrações', () => {
     expect(await migrar(banco)).toEqual({ de: 0, para: MIGRACOES.length });
     expect(await migrar(banco)).toEqual({ de: MIGRACOES.length, para: MIGRACOES.length });
     const tabelas = await banco.consultar<{ name: string }>("select name from sqlite_master where type = 'table' order by name");
-    expect(tabelas.map((t) => t.name)).toEqual(['conclusoes', 'configuracoes', 'ideias', 'tarefas']);
+    expect(tabelas.map((t) => t.name)).toEqual(['conclusoes', 'configuracoes', 'ideias', 'tarefas', 'xp_lancamentos']);
   });
 
   it('atualiza de uma versão para a seguinte sem perder dados', async () => {

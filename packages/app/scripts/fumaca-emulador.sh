@@ -14,6 +14,7 @@
 #    Android) e confere o evento na tela Hoje; a escrita na agenda ainda não foi dada;
 # 6d. cria um bloco de rotina e liga a rotina: os eventos aparecem no calendário "Rotina", não
 #    duplicam ao reabrir, acompanham a edição e somem ao desligar; o outro calendário não muda;
+# 6e. a tela XP abre com o saldo do livro-razão (a migração 2 rodou no SQLite do aparelho);
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
 #    app não é depurável.
 set -euo pipefail
@@ -199,6 +200,7 @@ adb shell cmd statusbar expand-notifications
 sleep 2
 tocar 'content-desc="Concluir"' || falhar "Botão Concluir da notificação não encontrado."
 esperar "Concluída: $tarefa" || falhar "Concluir pela notificação não concluiu a tarefa."
+grep -q "Concluída: $tarefa · .*XP" emulador/texto.txt || falhar "A conclusão pela notificação não disse o XP."
 echo "Concluir pela notificação: tarefa concluída."
 
 # Backup (#39): cria com senha, a tela de compartilhar do Android abre com o arquivo, e o
@@ -387,6 +389,11 @@ esperar 'O calendário Rotina saiu do celular' || falhar "A rotina não desligou
 [ "$(contar_eventos "${bloco}2")" -eq 0 ] || falhar "Os eventos da rotina continuaram depois de desligar."
 [ "$(contar_eventos "$evento")" -eq 1 ] || falhar "A rotina mexeu num evento de outro calendário."
 echo "Rotina: $n eventos no calendário Rotina, sem duplicar ao reabrir, editados e apagados ao desligar."
+
+# XP (#14): o saldo vem da tabela xp_lancamentos, criada pela migração 2.
+js 'location.hash = "#xp"' >/dev/null || falhar "Não deu para abrir a tela XP."
+esperar 'XP ligado. Hoje:' || falhar "A tela XP não mostrou o saldo."
+echo "XP: $(grep -o 'Hoje: [0-9]* XP · Total: [0-9]* XP' emulador/texto.txt)."
 
 if [ -n "$apk_release" ]; then
   # Outra assinatura: o Android só aceita por cima depois de desinstalar.

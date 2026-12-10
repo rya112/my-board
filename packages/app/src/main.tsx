@@ -18,6 +18,7 @@ import { Ideias } from './Ideias.tsx';
 import { iaDoAparelho } from './ia.ts';
 import { Rotina } from './Rotina.tsx';
 import { type ResultadoRotina, rotinaDeExemplo, rotinaDoAparelho, sincronizarRotina, somarRodadas } from './rotina.ts';
+import { Xp } from './Xp.tsx';
 import './estilo.css';
 
 // Carregada só quando aberta: os plugins nativos não pesam na tela Hoje.
@@ -103,12 +104,14 @@ async function abrirDados(): Promise<Abertos> {
     { criarRepositorioIdeias },
     { criarRepositorioConfiguracoes },
     { exportarBanco, restaurarBanco },
+    { saldoXp },
   ] = await Promise.all([
     import('./banco/capacitor.ts'),
     import('./banco/tarefas.ts'),
     import('./banco/ideias.ts'),
     import('./banco/configuracoes.ts'),
     import('./banco/backup.ts'),
+    import('./banco/xp.ts'),
   ]);
   const [aparelho, { coalescer, comReagendamento, MUDAM_ROTINA, reagendar }] = await Promise.all([
     import('./avisos/aparelho.ts'),
@@ -122,6 +125,7 @@ async function abrirDados(): Promise<Abertos> {
       ideias: criarRepositorioIdeias(banco, relogio),
       configuracoes: criarRepositorioConfiguracoes(banco, relogio),
       backup: { exportar: () => exportarBanco(banco, new Date()), restaurar: (c) => restaurarBanco(banco, c) },
+      xp: { saldo: (dia) => saldoXp(banco, dia) },
     },
     diaDeHoje,
   );
@@ -231,6 +235,7 @@ function Raiz() {
   if (rota === '#ideias') return <Ideias dados={dados} />;
   if (rota === '#avisos') return <Avisos dados={dados} permissoes={abertos?.permissoes ?? null} {...(eventos ? { eventos } : {})} />;
   if (rota === '#agenda') return <Agenda dados={dados} agenda={calendario} />;
+  if (rota === '#xp') return <Xp dados={dados} />;
   if (rota === '#rotina' && abertos) {
     return <Rotina dados={dados} calendario={calendarioRotina} sincronizar={abertos.sincronizarRotina} />;
   }

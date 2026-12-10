@@ -62,7 +62,7 @@ describe('botões das notificações', () => {
   it('concluir, e desfazer reabre', async () => {
     const dados = dadosEmMemoria(() => DIA, [t('a', DIA, 'Pagar IPVA')]);
     const r = await executarAcao(dados, { tipo: 'concluir', tarefaId: 'a' });
-    expect(r.texto).toBe('Concluída: Pagar IPVA');
+    expect(r.texto).toBe('Concluída: Pagar IPVA · +10 XP');
     expect((await dados.hoje()).feitas.map((x) => x.id)).toEqual(['a']);
     await r.desfazer?.();
     expect((await dados.hoje()).abertas.map((x) => x.id)).toEqual(['a']);

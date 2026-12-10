@@ -5,6 +5,7 @@ import { criarRepositorioConfiguracoes } from '../src/banco/configuracoes.ts';
 import { criarRepositorioIdeias } from '../src/banco/ideias.ts';
 import { migrar } from '../src/banco/migracoes.ts';
 import { criarRepositorioTarefas } from '../src/banco/tarefas.ts';
+import { saldoXp } from '../src/banco/xp.ts';
 import { dadosDoRepositorio } from '../src/dados.ts';
 import { bancoEmMemoria } from './apoio/sqlite-node.ts';
 
@@ -25,6 +26,7 @@ async function novoRepo() {
     ideias: criarRepositorioIdeias(banco, relogio, () => `ideia-${++n}`),
     configuracoes: criarRepositorioConfiguracoes(banco, relogio),
     backup: { exportar: () => exportarBanco(banco, relogio.agora()), restaurar: (c: ConteudoBackup) => restaurarBanco(banco, c) },
+    xp: { saldo: (dia: string) => saldoXp(banco, dia) },
     db,
   };
 }
@@ -96,8 +98,8 @@ describe('repositório de tarefas', () => {
   });
 
   it('a tela Hoje sobre o banco: dia, feitas e erro ao mexer em tarefa que não está aberta', async () => {
-    const { repo, ideias, configuracoes, backup } = await novoRepo();
-    const dados = dadosDoRepositorio({ tarefas: repo, ideias, configuracoes, backup }, () => dia);
+    const { repo, ideias, configuracoes, backup, xp } = await novoRepo();
+    const dados = dadosDoRepositorio({ tarefas: repo, ideias, configuracoes, backup, xp }, () => dia);
     const a = await repo.criar({ titulo: 'A', prazo: dia });
     const b = await repo.criar({ titulo: 'B', prazo: dia });
     await dados.concluir(a.id);
@@ -134,8 +136,8 @@ describe('repositório de tarefas', () => {
   });
 
   it('confirmar proposta: tarefa (hora no título, origem captura) ou ideia', async () => {
-    const { repo, ideias, configuracoes, backup, db } = await novoRepo();
-    const dados = dadosDoRepositorio({ tarefas: repo, ideias, configuracoes, backup }, () => dia);
+    const { repo, ideias, configuracoes, backup, xp, db } = await novoRepo();
+    const dados = dadosDoRepositorio({ tarefas: repo, ideias, configuracoes, backup, xp }, () => dia);
     await dados.confirmar({ tipo: 'tarefa', titulo: 'Dentista', data: '2026-12-15', hora: '09:00', esforco: 'M', recorrencia: null });
     await dados.confirmar({ tipo: 'ideia', titulo: 'Vídeo sobre RAG', data: null, hora: null, esforco: 'M', recorrencia: null });
     expect(db.prepare('select titulo, prazo, origem from tarefas').all()).toEqual([
@@ -161,8 +163,8 @@ describe('repositório de ideias', () => {
 
 describe('configurações', () => {
   it('avisos: padrão sem nada gravado, grava, sobrescreve e recusa inválida', async () => {
-    const { repo, ideias, configuracoes, backup, db } = await novoRepo();
-    const dados = dadosDoRepositorio({ tarefas: repo, ideias, configuracoes, backup }, () => dia);
+    const { repo, ideias, configuracoes, backup, xp, db } = await novoRepo();
+    const dados = dadosDoRepositorio({ tarefas: repo, ideias, configuracoes, backup, xp }, () => dia);
     expect(await dados.avisos()).toEqual({ ligados: false, manha: '07:00', noite: '21:30', ferias: null });
     await dados.salvarAvisos({ ligados: true, manha: '06:30', noite: null, ferias: null });
     await dados.salvarAvisos({ ligados: true, manha: '06:45', noite: null, ferias: { de: '2026-12-20', ate: '2026-12-31' } });

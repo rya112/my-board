@@ -6,7 +6,9 @@ import {
   type ConfigBackup,
   type ConfigIa,
   type ConfigRotina,
+  type ConfigXp,
   type ConteudoBackup,
+  calcularXp,
   type Ideia,
   type LinhaBackup,
   lerConfigAgenda,
@@ -14,6 +16,7 @@ import {
   lerConfigBackup,
   lerConfigIa,
   lerConfigRotina,
+  lerConfigXp,
   ocorreEm,
   type Proposta,
   pedidosHoje,
@@ -25,10 +28,13 @@ import {
   somarPedido,
   validarConfigAvisos,
   validarConfigIa,
+  validarConfigXp,
   validarRotina,
+  type XpDaConclusao,
 } from '@my-board/core';
 import type { RepositorioConfiguracoes } from './banco/configuracoes.ts';
-import { MIGRACOES } from './banco/migracoes.ts';
+import { converterBackup, MIGRACOES } from './banco/migracoes.ts';
+import { CHAVE_XP } from './banco/xp.ts';
 import { tarefaDaProposta } from './captura.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
 
@@ -41,7 +47,8 @@ import type { Hoje, Tarefa } from './tipos.ts';
 export interface Dados {
   hoje(): Promise<Hoje>;
   criar(nova: { titulo: string; prazo: string | null }): Promise<void>;
-  concluir(id: string): Promise<void>;
+  /** Devolve o XP que a conclusão rendeu (#14); `null` com o XP desligado. */
+  concluir(id: string): Promise<XpDaConclusao | null>;
   /** Sem `prazo`, adia para amanhã. */
   adiar(id: string, prazo?: string): Promise<void>;
   editar(id: string, mudancas: { titulo?: string; prazo?: string | null }): Promise<void>;
@@ -77,6 +84,12 @@ export interface Dados {
   configRotina(): Promise<ConfigRotina>;
   /** Recusa (com a mensagem para a tela) um bloco inválido. */
   salvarConfigRotina(config: ConfigRotina): Promise<void>;
+  /** Motor de XP (#14). */
+  configXp(): Promise<ConfigXp>;
+  /** Recusa (com a mensagem para a tela) uma configuração inválida. */
+  salvarConfigXp(config: ConfigXp): Promise<void>;
+  /** O saldo de XP de hoje e o total, pelo livro-razão. */
+  saldoXp(): Promise<{ hoje: number; total: number }>;
 }
 
 /** Chaves na tabela `configuracoes`. */
@@ -86,16 +99,13 @@ export const CHAVE_IA = 'ia';
 export const CHAVE_USO_IA = 'ia-uso';
 export const CHAVE_AGENDA = 'agenda';
 export const CHAVE_ROTINA = 'rotina';
+export { CHAVE_XP };
 
 const ESQUEMA_ATUAL = MIGRACOES.length;
 
-function exigirEsquema(conteudo: ConteudoBackup): void {
-  if (conteudo.esquema > ESQUEMA_ATUAL) {
-    throw new Error('Este backup foi feito por uma versão mais nova do My Board. Atualize o app para restaurar.');
-  }
-  if (conteudo.esquema < ESQUEMA_ATUAL) {
-    throw new Error(`Este backup usa o banco na versão ${conteudo.esquema}, que este app ainda não sabe converter.`);
-  }
+function exigirConfigXpValida(config: ConfigXp): void {
+  const erro = validarConfigXp(config);
+  if (erro) throw new Error(erro);
 }
 
 function exigirConfigValida(config: ConfigAvisos): void {
@@ -122,17 +132,83 @@ interface Registro {
   feitaEm: string | null;
   /** Recorrentes: os dias com a ocorrência concluída. */
   ocorrenciasFeitas: Set<string>;
+  /** Instante ISO de criação (para a regra anti-farm do XP). */
+  criadaEm: string;
 }
+
+/** Um lançamento do livro-razão do XP, como a tabela `xp_lancamentos`. */
+interface Lancamento {
+  id: string;
+  tarefa_id: string;
+  ocorrencia: string | null;
+  dia: string;
+  pontos: number;
+  motivo: string;
+  regra: string | null;
+  registrado_em: string;
+}
+
+/** Os exemplos e o que vem sem data: criados há muito tempo, para a regra anti-farm não valer. */
+const CRIADA_ANTES = '2000-01-01T00:00:00.000Z';
 
 const ehRecorrente = (t: Tarefa): t is Tarefa & { recorrencia: Recorrencia; prazo: string } => Boolean(t.recorrencia) && t.prazo !== null;
 
 const porPrazo = (a: Tarefa, b: Tarefa) => (a.prazo ?? '').localeCompare(b.prazo ?? '');
 
-/** Tarefas em memória: somem ao fechar o app. `dia` diz que dia é hoje. */
-export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = []): Dados {
+/** Tarefas em memória: somem ao fechar o app. `dia` diz que dia é hoje; `agora`, o instante. */
+export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = [], agora: () => Date = () => new Date()): Dados {
   const registros = new Map<string, Registro>(
-    iniciais.map((t) => [t.id, { tarefa: t, estado: 'aberta', feitaEm: null, ocorrenciasFeitas: new Set<string>() }]),
+    iniciais.map((t) => [
+      t.id,
+      { tarefa: t, estado: 'aberta', feitaEm: null, ocorrenciasFeitas: new Set<string>(), criadaEm: CRIADA_ANTES },
+    ]),
   );
+  let livroXp: Lancamento[] = [];
+  let configXp = lerConfigXp(undefined);
+  const somaXp = (filtro: (l: Lancamento) => boolean) => livroXp.filter(filtro).reduce((n, l) => n + l.pontos, 0);
+
+  function lancarXp(r: Registro, ocorrencia: string | null): XpDaConclusao | null {
+    const hoje = dia();
+    const instante = agora().toISOString();
+    const xp = calcularXp({
+      config: configXp,
+      esforco: r.tarefa.esforco,
+      titulo: r.tarefa.titulo,
+      criadaEm: r.criadaEm,
+      concluidaEm: instante,
+      jaNoDia: somaXp((l) => l.dia === hoje),
+    });
+    if (xp) {
+      livroXp.push({
+        id: `xp-${++contador}`,
+        tarefa_id: r.tarefa.id,
+        ocorrencia,
+        dia: hoje,
+        pontos: xp.pontos,
+        motivo: 'conclusao',
+        regra: xp.regra,
+        registrado_em: instante,
+      });
+    }
+    return xp;
+  }
+
+  function estornarXp(tarefaId: string, ocorrencia: string | null): void {
+    const daConclusao = (l: Lancamento) => l.tarefa_id === tarefaId && l.ocorrencia === ocorrencia;
+    const saldo = somaXp(daConclusao);
+    const ultima = livroXp.filter((l) => daConclusao(l) && l.motivo === 'conclusao').at(-1);
+    if (saldo <= 0 || !ultima) return;
+    livroXp.push({
+      id: `xp-${++contador}`,
+      tarefa_id: tarefaId,
+      ocorrencia,
+      dia: ultima.dia,
+      pontos: -saldo,
+      motivo: 'estorno',
+      regra: null,
+      registrado_em: agora().toISOString(),
+    });
+  }
   /** Ordem das conclusões das recorrentes, para "Feitas" sair na ordem em que foram feitas. */
   const ordemFeitas: { id: string; dia: string }[] = [];
   let listaIdeias: Ideia[] = [];
@@ -181,6 +257,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
         estado: 'aberta',
         feitaEm: null,
         ocorrenciasFeitas: new Set(),
+        criadaEm: agora().toISOString(),
       });
     },
     async confirmar(proposta) {
@@ -195,6 +272,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
         estado: 'aberta',
         feitaEm: null,
         ocorrenciasFeitas: new Set(),
+        criadaEm: agora().toISOString(),
       });
     },
     async ideias() {
@@ -240,10 +318,22 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       exigirRotinaValida(config);
       rotina = config;
     },
+    async configXp() {
+      return configXp;
+    },
+    async salvarConfigXp(config) {
+      exigirConfigXpValida(config);
+      configXp = config;
+    },
+    async saldoXp() {
+      const hoje = dia();
+      return { hoje: somaXp((l) => l.dia === hoje), total: somaXp(() => true) };
+    },
     // No navegador, o mesmo formato do banco, para testar o backup de ponta a ponta.
     async exportar() {
       const agora = new Date().toISOString();
       const tarefas: LinhaBackup[] = [];
+      const xp: LinhaBackup[] = livroXp.map((l) => ({ ...l }));
       const conclusoes: LinhaBackup[] = [];
       for (const r of registros.values()) {
         const t = r.tarefa;
@@ -254,7 +344,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
           prazo: t.prazo,
           recorrencia: t.recorrencia ? JSON.stringify(t.recorrencia) : null,
           estado: r.estado,
-          criada_em: agora,
+          criada_em: r.criadaEm,
           atualizada_em: agora,
         });
         if (r.estado === 'concluida' && r.feitaEm) {
@@ -269,6 +359,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       configuracoes.push({ chave: CHAVE_IA, valor: JSON.stringify(ia), atualizada_em: agora });
       configuracoes.push({ chave: CHAVE_AGENDA, valor: JSON.stringify(agenda), atualizada_em: agora });
       configuracoes.push({ chave: CHAVE_ROTINA, valor: JSON.stringify(rotina), atualizada_em: agora });
+      configuracoes.push({ chave: CHAVE_XP, valor: JSON.stringify(configXp), atualizada_em: agora });
       return {
         app: 'my-board',
         esquema: ESQUEMA_ATUAL,
@@ -276,13 +367,14 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
         tabelas: {
           tarefas,
           conclusoes,
+          xp_lancamentos: xp,
           ideias: listaIdeias.map((i) => ({ id: i.id, texto: i.texto, origem: 'manual', criada_em: i.criadaEm })),
           configuracoes,
         },
       };
     },
-    async restaurar(conteudo) {
-      exigirEsquema(conteudo);
+    async restaurar(original) {
+      const conteudo = converterBackup(original, ESQUEMA_ATUAL);
       const texto = (v: unknown, campo: string) => {
         if (typeof v !== 'string') throw new Error(`Campo inválido no backup: ${campo}.`);
         return v;
@@ -311,8 +403,19 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
           estado,
           feitaEm: recorrencia ? null : (feitas.get(id) ?? null),
           ocorrenciasFeitas: recorrencia ? (ocorrencias.get(id) ?? new Set()) : new Set(),
+          criadaEm: typeof t.criada_em === 'string' ? t.criada_em : CRIADA_ANTES,
         });
       }
+      const novoLivro: Lancamento[] = (conteudo.tabelas.xp_lancamentos ?? []).map((l) => ({
+        id: texto(l.id, 'id'),
+        tarefa_id: texto(l.tarefa_id, 'tarefa_id'),
+        ocorrencia: typeof l.ocorrencia === 'string' ? l.ocorrencia : null,
+        dia: texto(l.dia, 'dia'),
+        pontos: Number(l.pontos),
+        motivo: texto(l.motivo, 'motivo'),
+        regra: typeof l.regra === 'string' ? l.regra : null,
+        registrado_em: texto(l.registrado_em, 'registrado_em'),
+      }));
       const novasIdeias = (conteudo.tabelas.ideias ?? []).map((i) => ({
         id: texto(i.id, 'id'),
         texto: texto(i.texto, 'texto'),
@@ -330,6 +433,8 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       usoIa = config.get(CHAVE_USO_IA);
       agenda = lerConfigAgenda(config.get(CHAVE_AGENDA));
       rotina = lerConfigRotina(config.get(CHAVE_ROTINA));
+      configXp = lerConfigXp(config.get(CHAVE_XP));
+      livroXp = novoLivro;
     },
     async removerIdeia(id) {
       const i = listaIdeias.findIndex((x) => x.id === id);
@@ -344,10 +449,11 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
         if (!ocorreEm(t.recorrencia, t.prazo, hoje) || r.ocorrenciasFeitas.has(hoje)) throw new Error(`sem ocorrência aberta hoje: ${id}`);
         r.ocorrenciasFeitas.add(hoje);
         ordemFeitas.push({ id, dia: hoje });
-        return;
+        return lancarXp(r, hoje);
       }
       r.estado = 'concluida';
       r.feitaEm = dia();
+      return lancarXp(r, null);
     },
     async adiar(id, prazo) {
       const r = aberta(id);
@@ -364,8 +470,12 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
     },
     async reabrir(id) {
       const r = registros.get(id);
-      if (r?.estado === 'aberta' && ehRecorrente(r.tarefa) && r.ocorrenciasFeitas.delete(dia())) return;
+      if (r?.estado === 'aberta' && ehRecorrente(r.tarefa) && r.ocorrenciasFeitas.delete(dia())) {
+        estornarXp(id, dia());
+        return;
+      }
       if (!r || r.estado === 'aberta') throw new Error(`tarefa já está aberta: ${id}`);
+      if (r.estado === 'concluida') estornarXp(id, null);
       r.estado = 'aberta';
       r.feitaEm = null;
     },
@@ -390,12 +500,15 @@ export function dadosDoRepositorio(
     ideias,
     configuracoes,
     backup,
+    xp,
   }: {
     tarefas: RepositorioTarefas;
     ideias: RepositorioIdeias;
     configuracoes: RepositorioConfiguracoes;
     /** Exportar e restaurar o banco inteiro (banco/backup.ts). */
     backup: { exportar(): Promise<ConteudoBackup>; restaurar(conteudo: ConteudoBackup): Promise<void> };
+    /** O saldo do livro-razão do XP (banco/xp.ts). */
+    xp: { saldo(dia: string): Promise<{ hoje: number; total: number }> };
   },
   dia: () => string,
 ): Dados {
@@ -411,7 +524,11 @@ export function dadosDoRepositorio(
     async criar(nova) {
       await repo.criar({ ...nova, origem: 'manual' });
     },
-    concluir: (id) => exigir(repo.concluir(id), id),
+    async concluir(id) {
+      const feita = await repo.concluir(id);
+      if (!feita) throw new Error(`tarefa fora do estado esperado: ${id}`);
+      return feita.xp;
+    },
     adiar: (id, prazo) => exigir(repo.adiar(id, prazo ?? somarDias(dia(), 1)), id),
     editar: (id, mudancas) => exigir(repo.editar(id, mudancas), id),
     remover: (id) => exigir(repo.remover(id), id),
@@ -456,5 +573,11 @@ export function dadosDoRepositorio(
       exigirRotinaValida(config);
       await configuracoes.gravar(CHAVE_ROTINA, config);
     },
+    configXp: async () => lerConfigXp(await configuracoes.ler(CHAVE_XP)),
+    async salvarConfigXp(config) {
+      exigirConfigXpValida(config);
+      await configuracoes.gravar(CHAVE_XP, config);
+    },
+    saldoXp: () => xp.saldo(dia()),
   };
 }

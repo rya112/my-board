@@ -1,8 +1,9 @@
 import type { ConteudoBackup, LinhaBackup, ValorBackup } from '@my-board/core';
 import type { Banco, Executor } from './banco.ts';
+import { converterBackup } from './migracoes.ts';
 
 /** As tabelas que vão no backup, na ordem de inserção (a de chave estrangeira depois). */
-export const TABELAS_BACKUP = ['tarefas', 'conclusoes', 'ideias', 'configuracoes'] as const;
+export const TABELAS_BACKUP = ['tarefas', 'conclusoes', 'xp_lancamentos', 'ideias', 'configuracoes'] as const;
 
 async function versaoDoBanco(ex: Executor): Promise<number> {
   const [linha] = await ex.consultar<{ user_version: number }>('pragma user_version');
@@ -24,16 +25,10 @@ export async function exportarBanco(banco: Banco, agora: Date): Promise<Conteudo
  * Troca todo o conteúdo do banco pelo do backup, numa transação só: se qualquer linha for
  * recusada (coluna desconhecida, CHECK, chave estrangeira), nada muda.
  */
-export async function restaurarBanco(banco: Banco, conteudo: ConteudoBackup): Promise<void> {
+export async function restaurarBanco(banco: Banco, original: ConteudoBackup): Promise<void> {
   await banco.transacao(async (tx) => {
-    const versao = await versaoDoBanco(tx);
-    if (conteudo.esquema > versao) {
-      throw new Error('Este backup foi feito por uma versão mais nova do My Board. Atualize o app para restaurar.');
-    }
-    if (conteudo.esquema < versao) {
-      // Quando uma migração mudar as tabelas, aqui entra a conversão do formato antigo.
-      throw new Error(`Este backup usa o banco na versão ${conteudo.esquema}, que este app ainda não sabe converter.`);
-    }
+    // Backup de uma versão anterior: convertido para a atual antes de entrar.
+    const conteudo = converterBackup(original, await versaoDoBanco(tx));
     const desconhecidas = Object.keys(conteudo.tabelas).filter((t) => !(TABELAS_BACKUP as readonly string[]).includes(t));
     if (desconhecidas.length > 0) throw new Error(`O backup tem tabelas desconhecidas: ${desconhecidas.join(', ')}.`);
 

@@ -1,5 +1,6 @@
 import type { Recorrencia } from './captura.ts';
 import type { Esforco } from './index.ts';
+import type { XpDaConclusao } from './xp.ts';
 
 /** O que as telas precisam de uma tarefa. */
 export interface TarefaResumo {
@@ -44,6 +45,9 @@ export interface NovaTarefa {
  * Onde as tarefas ficam guardadas. A implementação usa o SQLite do aparelho; os métodos
  * que mudam uma tarefa devolvem `null` se ela não existe ou já não está aberta.
  */
+/** Uma conclusão e o XP que ela rendeu (#14); `xp` é `null` com o XP desligado. */
+export type Concluida = TarefaResumo & { readonly xp: XpDaConclusao | null };
+
 export interface RepositorioTarefas {
   doDia(dia: string): Promise<TarefasDoDia>;
   /** Concluídas no dia (no fuso do aparelho), na ordem em que foram concluídas. */
@@ -54,7 +58,7 @@ export interface RepositorioTarefas {
    * ocorrência de hoje (ela continua aberta para as próximas); `null` se hoje não tem
    * ocorrência ou ela já foi concluída.
    */
-  concluir(id: string): Promise<TarefaResumo | null>;
+  concluir(id: string): Promise<Concluida | null>;
   /** Recorrentes não se adiam (`null`): amanhã, se for dia, a ocorrência aparece de novo. */
   adiar(id: string, novoPrazo: string): Promise<TarefaResumo | null>;
   /** Numa recorrente, o prazo é o dia da primeira ocorrência. */

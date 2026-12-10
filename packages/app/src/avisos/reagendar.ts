@@ -96,10 +96,11 @@ type Mudanca = (typeof MUDAM_TAREFAS)[number] | (typeof MUDAM_ROTINA)[number];
 export function comReagendamento(dados: Dados, disparar: () => void, nomes: readonly Mudanca[] = MUDAM_TAREFAS): Dados {
   const embrulhado: Dados = { ...dados };
   for (const nome of nomes) {
-    const original = dados[nome] as (...args: unknown[]) => Promise<void>;
+    const original = dados[nome] as (...args: unknown[]) => Promise<unknown>;
     (embrulhado as unknown as Record<string, unknown>)[nome] = async (...args: unknown[]) => {
-      await original(...args);
+      const resultado = await original(...args);
       disparar();
+      return resultado;
     };
   }
   return embrulhado;
