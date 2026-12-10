@@ -31,7 +31,7 @@ export function instanteLocal(dia: string, hora: string): Date {
 }
 
 export interface ExtraDoAviso {
-  readonly aviso: 'manha' | 'noite';
+  readonly aviso: AvisoPlanejado['tipo'];
   readonly dia: string;
   readonly tarefaId: string | null;
 }

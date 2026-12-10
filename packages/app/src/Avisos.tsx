@@ -14,9 +14,15 @@ const fuso = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const COMO_PERMITIR = 'Para ligar, abra Configurações › Apps › My Board › Notificações, permita, e toque em “Ligar avisos” de novo.';
 
+const NOME_DO_AVISO: Record<AvisoPlanejado['tipo'], string> = {
+  manha: 'Resumo da manhã',
+  noite: 'Check-in da noite',
+  semana: 'Fechamento da semana',
+};
+
 function descrever(a: AvisoPlanejado, hoje: string): string {
   const quando = a.dia === hoje ? 'hoje' : diaCurto(a.dia);
-  return `${a.tipo === 'manha' ? 'Resumo da manhã' : 'Check-in da noite'}, ${quando} às ${a.hora}`;
+  return `${NOME_DO_AVISO[a.tipo]}, ${quando} às ${a.hora}`;
 }
 
 /** Horários do resumo da manhã e do check-in da noite, férias e a permissão do Android. */

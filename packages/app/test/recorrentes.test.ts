@@ -5,6 +5,7 @@ import { exportarBanco, restaurarBanco } from '../src/banco/backup.ts';
 import { criarRepositorioConfiguracoes } from '../src/banco/configuracoes.ts';
 import { criarRepositorioIdeias } from '../src/banco/ideias.ts';
 import { migrar } from '../src/banco/migracoes.ts';
+import { repositorioSemanas } from '../src/banco/semanas.ts';
 import { criarRepositorioTarefas } from '../src/banco/tarefas.ts';
 import { saldoXp } from '../src/banco/xp.ts';
 import { type Dados, dadosDoRepositorio, dadosEmMemoria } from '../src/dados.ts';
@@ -36,6 +37,7 @@ function noBanco(relogio: { dia: string }): () => Promise<Dados> {
         configuracoes: criarRepositorioConfiguracoes(banco, r),
         backup: { exportar: () => exportarBanco(banco, r.agora()), restaurar: (c) => restaurarBanco(banco, c) },
         xp: { saldo: (dia: string) => saldoXp(banco, dia) },
+        semanas: repositorioSemanas(banco),
       },
       () => relogio.dia,
     );

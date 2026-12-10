@@ -15,6 +15,7 @@
 # 6d. cria um bloco de rotina e liga a rotina: os eventos aparecem no calendário "Rotina", não
 #    duplicam ao reabrir, acompanham a edição e somem ao desligar; o outro calendário não muda;
 # 6e. a tela XP abre com o saldo do livro-razão (a migração 2 rodou no SQLite do aparelho);
+# 6f. a tela Semana liga a contagem (a migração 3 rodou: a tabela das semanas fechadas existe);
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
 #    app não é depurável.
 set -euo pipefail
@@ -394,6 +395,13 @@ echo "Rotina: $n eventos no calendário Rotina, sem duplicar ao reabrir, editado
 js 'location.hash = "#xp"' >/dev/null || falhar "Não deu para abrir a tela XP."
 esperar 'XP ligado. Hoje:' || falhar "A tela XP não mostrou o saldo."
 echo "XP: $(grep -o 'Hoje: [0-9]* XP · Total: [0-9]* XP' emulador/texto.txt)."
+
+# Semana cumprida (#15): a situação lê a tabela semanas, criada pela migração 3.
+js 'location.hash = "#semana"' >/dev/null || falhar "Não deu para abrir a tela Semana."
+esperar 'Semana desligada.' || falhar "A tela Semana não abriu."
+clicar_botao 'Ligar a semana' || falhar "Botão Ligar a semana não encontrado."
+esperar 'A contagem começa hoje.' || falhar "A semana não ligou."
+echo "Semana: ligada, $(grep -o '#estudo: [0-9]* de [0-9]* dias úteis' emulador/texto.txt)."
 
 if [ -n "$apk_release" ]; then
   # Outra assinatura: o Android só aceita por cima depois de desinstalar.

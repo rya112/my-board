@@ -38,12 +38,13 @@ O arquivo é um JSON em UTF-8:
 ```json
 {
  "app": "my-board",
- "esquema": 2,
+ "esquema": 3,
  "exportadoEm": "2026-12-09T12:00:00.000Z",
  "tabelas": {
   "tarefas": [{ "id": "…", "titulo": "…", "prazo": "2026-12-10", "estado": "aberta", "…": "…" }],
   "conclusoes": [],
   "xp_lancamentos": [],
+  "semanas": [],
   "ideias": [],
   "configuracoes": []
  }
@@ -63,3 +64,4 @@ Dá para abrir um backup fora do app com qualquer biblioteca que tenha PBKDF2 e 
 |---|---|---|
 | 1 | Tarefas, conclusões, ideias e configurações | — |
 | 2 | Livro-razão do XP (`xp_lancamentos`, [XP](xp.md)) | Entra com o livro vazio: conclusões antigas não rendem XP retroativo |
+| 3 | Semanas fechadas (`semanas`, [semana cumprida](semana.md)) | Entra sem semanas fechadas: a sequência começa quando a semana for ligada |

@@ -5,6 +5,7 @@ import { comReagendamento, MUDAM_ROTINA } from '../src/avisos/reagendar.ts';
 import { criarRepositorioConfiguracoes } from '../src/banco/configuracoes.ts';
 import { criarRepositorioIdeias } from '../src/banco/ideias.ts';
 import { migrar } from '../src/banco/migracoes.ts';
+import { repositorioSemanas } from '../src/banco/semanas.ts';
 import { criarRepositorioTarefas } from '../src/banco/tarefas.ts';
 import { saldoXp } from '../src/banco/xp.ts';
 import { dadosDoRepositorio, dadosEmMemoria } from '../src/dados.ts';
@@ -139,6 +140,7 @@ describe('configuração da rotina', () => {
         configuracoes: criarRepositorioConfiguracoes(banco, relogio),
         backup: { exportar: async () => Promise.reject(new Error('não usado')), restaurar: async () => {} },
         xp: { saldo: (dia: string) => saldoXp(banco, dia) },
+        semanas: repositorioSemanas(banco),
       },
       () => HOJE,
     );

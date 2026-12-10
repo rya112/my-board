@@ -1,11 +1,14 @@
 import {
   AGENDA_PADRAO,
   AVISOS_PADRAO,
+  aoSalvarSemana,
+  type ConclusaoDoDia,
   type ConfigAgenda,
   type ConfigAvisos,
   type ConfigBackup,
   type ConfigIa,
   type ConfigRotina,
+  type ConfigSemana,
   type ConfigXp,
   type ConteudoBackup,
   calcularXp,
@@ -16,6 +19,7 @@ import {
   lerConfigBackup,
   lerConfigIa,
   lerConfigRotina,
+  lerConfigSemana,
   lerConfigXp,
   ocorreEm,
   type Proposta,
@@ -24,16 +28,19 @@ import {
   type RepositorioIdeias,
   type RepositorioTarefas,
   ROTINA_PADRAO,
+  type SemanaFechada,
   somarDias,
   somarPedido,
   validarConfigAvisos,
   validarConfigIa,
+  validarConfigSemana,
   validarConfigXp,
   validarRotina,
   type XpDaConclusao,
 } from '@my-board/core';
 import type { RepositorioConfiguracoes } from './banco/configuracoes.ts';
 import { converterBackup, MIGRACOES } from './banco/migracoes.ts';
+import type { RepositorioSemanas } from './banco/semanas.ts';
 import { CHAVE_XP } from './banco/xp.ts';
 import { tarefaDaProposta } from './captura.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
@@ -90,6 +97,16 @@ export interface Dados {
   salvarConfigXp(config: ConfigXp): Promise<void>;
   /** O saldo de XP de hoje e o total, pelo livro-razão. */
   saldoXp(): Promise<{ hoje: number; total: number }>;
+  /** Semana cumprida (#15): metas, aviso de domingo, pausas. */
+  configSemana(): Promise<ConfigSemana>;
+  /** Recusa (com a mensagem para a tela) uma configuração inválida; ligar marca o começo da contagem. */
+  salvarConfigSemana(config: ConfigSemana): Promise<void>;
+  /** As conclusões que valem (não desfeitas) entre dois dias, inclusive, com o título da tarefa. */
+  conclusoesEntre(de: string, ate: string): Promise<ConclusaoDoDia[]>;
+  /** As semanas já fechadas, da mais antiga para a mais nova. */
+  semanasFechadas(): Promise<SemanaFechada[]>;
+  /** Grava semanas que terminaram; uma já fechada não muda. */
+  fecharSemanas(semanas: readonly SemanaFechada[]): Promise<void>;
 }
 
 /** Chaves na tabela `configuracoes`. */
@@ -99,12 +116,18 @@ export const CHAVE_IA = 'ia';
 export const CHAVE_USO_IA = 'ia-uso';
 export const CHAVE_AGENDA = 'agenda';
 export const CHAVE_ROTINA = 'rotina';
+export const CHAVE_SEMANA = 'semana';
 export { CHAVE_XP };
 
 const ESQUEMA_ATUAL = MIGRACOES.length;
 
 function exigirConfigXpValida(config: ConfigXp): void {
   const erro = validarConfigXp(config);
+  if (erro) throw new Error(erro);
+}
+
+function exigirConfigSemanaValida(config: ConfigSemana): void {
+  const erro = validarConfigSemana(config);
   if (erro) throw new Error(erro);
 }
 
@@ -218,6 +241,8 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
   let usoIa: unknown;
   let agenda = AGENDA_PADRAO;
   let rotina = ROTINA_PADRAO;
+  let semana = lerConfigSemana(undefined);
+  let semanas: SemanaFechada[] = [];
   let contador = 0;
 
   function aberta(id: string): Registro {
@@ -329,6 +354,28 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       const hoje = dia();
       return { hoje: somaXp((l) => l.dia === hoje), total: somaXp(() => true) };
     },
+    async configSemana() {
+      return semana;
+    },
+    async salvarConfigSemana(config) {
+      exigirConfigSemanaValida(config);
+      semana = aoSalvarSemana(semana, config, dia());
+    },
+    async conclusoesEntre(de, ate) {
+      const feitas: ConclusaoDoDia[] = [];
+      for (const r of registros.values()) {
+        if (r.estado === 'concluida' && r.feitaEm && de <= r.feitaEm && r.feitaEm <= ate)
+          feitas.push({ dia: r.feitaEm, titulo: r.tarefa.titulo });
+        for (const d of r.ocorrenciasFeitas) if (de <= d && d <= ate) feitas.push({ dia: d, titulo: r.tarefa.titulo });
+      }
+      return feitas;
+    },
+    async semanasFechadas() {
+      return [...semanas].sort((a, b) => a.inicio.localeCompare(b.inicio));
+    },
+    async fecharSemanas(novas) {
+      for (const s of novas) if (!semanas.some((x) => x.inicio === s.inicio)) semanas.push(s);
+    },
     // No navegador, o mesmo formato do banco, para testar o backup de ponta a ponta.
     async exportar() {
       const agora = new Date().toISOString();
@@ -360,6 +407,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       configuracoes.push({ chave: CHAVE_AGENDA, valor: JSON.stringify(agenda), atualizada_em: agora });
       configuracoes.push({ chave: CHAVE_ROTINA, valor: JSON.stringify(rotina), atualizada_em: agora });
       configuracoes.push({ chave: CHAVE_XP, valor: JSON.stringify(configXp), atualizada_em: agora });
+      configuracoes.push({ chave: CHAVE_SEMANA, valor: JSON.stringify(semana), atualizada_em: agora });
       return {
         app: 'my-board',
         esquema: ESQUEMA_ATUAL,
@@ -368,6 +416,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
           tarefas,
           conclusoes,
           xp_lancamentos: xp,
+          semanas: semanas.map((s) => ({ inicio: s.inicio, estado: s.estado, metas: JSON.stringify(s.metas), fechada_em: agora })),
           ideias: listaIdeias.map((i) => ({ id: i.id, texto: i.texto, origem: 'manual', criada_em: i.criadaEm })),
           configuracoes,
         },
@@ -416,6 +465,11 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
         regra: typeof l.regra === 'string' ? l.regra : null,
         registrado_em: texto(l.registrado_em, 'registrado_em'),
       }));
+      const novasSemanas: SemanaFechada[] = (conteudo.tabelas.semanas ?? []).map((l) => ({
+        inicio: texto(l.inicio, 'inicio'),
+        estado: texto(l.estado, 'estado') as SemanaFechada['estado'],
+        metas: JSON.parse(texto(l.metas, 'metas')) as SemanaFechada['metas'],
+      }));
       const novasIdeias = (conteudo.tabelas.ideias ?? []).map((i) => ({
         id: texto(i.id, 'id'),
         texto: texto(i.texto, 'texto'),
@@ -435,6 +489,8 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       rotina = lerConfigRotina(config.get(CHAVE_ROTINA));
       configXp = lerConfigXp(config.get(CHAVE_XP));
       livroXp = novoLivro;
+      semana = lerConfigSemana(config.get(CHAVE_SEMANA));
+      semanas = novasSemanas;
     },
     async removerIdeia(id) {
       const i = listaIdeias.findIndex((x) => x.id === id);
@@ -501,6 +557,7 @@ export function dadosDoRepositorio(
     configuracoes,
     backup,
     xp,
+    semanas,
   }: {
     tarefas: RepositorioTarefas;
     ideias: RepositorioIdeias;
@@ -509,6 +566,8 @@ export function dadosDoRepositorio(
     backup: { exportar(): Promise<ConteudoBackup>; restaurar(conteudo: ConteudoBackup): Promise<void> };
     /** O saldo do livro-razão do XP (banco/xp.ts). */
     xp: { saldo(dia: string): Promise<{ hoje: number; total: number }> };
+    /** Conclusões por período e semanas fechadas (banco/semanas.ts). */
+    semanas: RepositorioSemanas;
   },
   dia: () => string,
 ): Dados {
@@ -579,5 +638,14 @@ export function dadosDoRepositorio(
       await configuracoes.gravar(CHAVE_XP, config);
     },
     saldoXp: () => xp.saldo(dia()),
+    configSemana: async () => lerConfigSemana(await configuracoes.ler(CHAVE_SEMANA)),
+    async salvarConfigSemana(config) {
+      exigirConfigSemanaValida(config);
+      const antes = lerConfigSemana(await configuracoes.ler(CHAVE_SEMANA));
+      await configuracoes.gravar(CHAVE_SEMANA, aoSalvarSemana(antes, config, dia()));
+    },
+    conclusoesEntre: (de, ate) => semanas.conclusoesEntre(de, ate),
+    semanasFechadas: () => semanas.fechadas(),
+    fecharSemanas: (lista) => semanas.fechar(lista),
   };
 }

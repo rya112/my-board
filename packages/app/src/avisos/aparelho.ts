@@ -4,7 +4,7 @@
  */
 
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { type AvisoPlanejado, ID_AVISOS_MAX, ID_AVISOS_MIN } from '@my-board/core';
+import { type AvisoPlanejado, ID_AVISO_SEMANA, ID_AVISOS_MIN } from '@my-board/core';
 import { type AcaoDeAviso, CANAL_AVISOS, lerAcao, notificacaoDoAviso, TIPOS_DE_ACAO } from './notificacoes.ts';
 
 export type Permissao = 'concedida' | 'negada' | 'perguntar';
@@ -32,7 +32,7 @@ function preparar(): Promise<void> {
     await LocalNotifications.createChannel({
       id: CANAL_AVISOS,
       name: 'Resumo e check-in',
-      description: 'Resumo da manhã e check-in da noite',
+      description: 'Resumo da manhã, check-in da noite e fechamento da semana',
       importance: 3,
     });
     await LocalNotifications.registerActionTypes({ types: TIPOS_DE_ACAO });
@@ -49,7 +49,8 @@ function preparar(): Promise<void> {
  */
 export async function agendarNoAparelho(plano: readonly AvisoPlanejado[]): Promise<void> {
   await preparar();
-  const ids = Array.from({ length: ID_AVISOS_MAX - ID_AVISOS_MIN + 1 }, (_, i) => ({ id: ID_AVISOS_MIN + i }));
+  // Os diários e o de domingo (#15), que vem logo depois.
+  const ids = Array.from({ length: ID_AVISO_SEMANA - ID_AVISOS_MIN + 1 }, (_, i) => ({ id: ID_AVISOS_MIN + i }));
   await LocalNotifications.cancel({ notifications: ids });
   if (plano.length > 0) await LocalNotifications.schedule({ notifications: plano.map(notificacaoDoAviso) });
 }

@@ -85,6 +85,24 @@ export const MIGRACOES: readonly string[] = [
     select raise(abort, 'xp_lancamentos só aceita inserção');
   end;
   `,
+  // 3: semanas fechadas (#15). Gravadas quando a semana termina, com o resultado de então:
+  // mudar as férias ou as metas depois não reescreve o passado.
+  `
+  create table semanas (
+    inicio text primary key not null check (${DIA('inicio')}),
+    estado text not null check (estado in ('cumprida', 'nao-cumprida', 'congelada')),
+    metas text not null check (json_valid(metas)),
+    fechada_em text not null
+  );
+  create trigger semanas_somente_insercao before update on semanas
+  begin
+    select raise(abort, 'semanas só aceita inserção');
+  end;
+  create trigger semanas_sem_exclusao before delete on semanas
+  begin
+    select raise(abort, 'semanas só aceita inserção');
+  end;
+  `,
 ];
 
 /**
@@ -95,6 +113,8 @@ const CONVERSOES: Readonly<Record<number, (tabelas: Readonly<Record<string, read
   {
     // 1 → 2: o livro do XP começa vazio (as conclusões antigas não rendem XP retroativo).
     1: (tabelas) => ({ ...tabelas, xp_lancamentos: [] }),
+    // 2 → 3: nenhuma semana fechada; a contagem começa quando a semana for ligada.
+    2: (tabelas) => ({ ...tabelas, semanas: [] }),
   };
 
 /** O backup no formato da versão `para`, ou o motivo de não dar. */

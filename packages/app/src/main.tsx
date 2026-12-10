@@ -18,6 +18,8 @@ import { Ideias } from './Ideias.tsx';
 import { iaDoAparelho } from './ia.ts';
 import { Rotina } from './Rotina.tsx';
 import { type ResultadoRotina, rotinaDeExemplo, rotinaDoAparelho, sincronizarRotina, somarRodadas } from './rotina.ts';
+import { Semana } from './Semana.tsx';
+import { avisoDeDomingo, feriasDoAparelho } from './semana.ts';
 import { Xp } from './Xp.tsx';
 import './estilo.css';
 
@@ -105,6 +107,7 @@ async function abrirDados(): Promise<Abertos> {
     { criarRepositorioConfiguracoes },
     { exportarBanco, restaurarBanco },
     { saldoXp },
+    { repositorioSemanas },
   ] = await Promise.all([
     import('./banco/capacitor.ts'),
     import('./banco/tarefas.ts'),
@@ -112,6 +115,7 @@ async function abrirDados(): Promise<Abertos> {
     import('./banco/configuracoes.ts'),
     import('./banco/backup.ts'),
     import('./banco/xp.ts'),
+    import('./banco/semanas.ts'),
   ]);
   const [aparelho, { coalescer, comReagendamento, MUDAM_ROTINA, reagendar }] = await Promise.all([
     import('./avisos/aparelho.ts'),
@@ -126,6 +130,7 @@ async function abrirDados(): Promise<Abertos> {
       configuracoes: criarRepositorioConfiguracoes(banco, relogio),
       backup: { exportar: () => exportarBanco(banco, new Date()), restaurar: (c) => restaurarBanco(banco, c) },
       xp: { saldo: (dia) => saldoXp(banco, dia) },
+      semanas: repositorioSemanas(banco),
     },
     diaDeHoje,
   );
@@ -138,6 +143,7 @@ async function abrirDados(): Promise<Abertos> {
         new Date(),
         fusoDoAparelho(),
         eventosParaAvisos(calendario, () => dados.configAgenda()),
+        avisoDeDomingo(dados, feriasDoAparelho(dados, calendario, fusoDoAparelho)),
       ),
     (e) => console.error('Não foi possível agendar os avisos', e),
   );
@@ -236,6 +242,7 @@ function Raiz() {
   if (rota === '#avisos') return <Avisos dados={dados} permissoes={abertos?.permissoes ?? null} {...(eventos ? { eventos } : {})} />;
   if (rota === '#agenda') return <Agenda dados={dados} agenda={calendario} />;
   if (rota === '#xp') return <Xp dados={dados} />;
+  if (rota === '#semana') return <Semana dados={dados} ferias={feriasDoAparelho(dados, calendario, fusoDoAparelho)} />;
   if (rota === '#rotina' && abertos) {
     return <Rotina dados={dados} calendario={calendarioRotina} sincronizar={abertos.sincronizarRotina} />;
   }
