@@ -375,7 +375,7 @@ sleep 5
 js 'location.hash = "#rotina"' >/dev/null || falhar "Não deu para abrir a tela Rotina."
 esperar "$bloco" || falhar "O bloco sumiu da tela Rotina."
 js "(document.querySelector('[aria-label=\"Editar $bloco\"]').click(), 'ok')" >/dev/null || falhar "Botão de editar não encontrado."
-esperar 'Editar bloco' || falhar "O formulário de edição não abriu."
+esperar 'Salvar bloco' || falhar "O formulário de edição não abriu."
 preencher '#bloco-titulo' "${bloco}2" || falhar "Não deu para mudar o nome."
 sleep 1
 clicar_botao 'Salvar bloco' || falhar "Botão Salvar bloco não encontrado."
