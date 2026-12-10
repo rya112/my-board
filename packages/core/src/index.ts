@@ -119,4 +119,21 @@ export {
   validarBloco,
   validarRotina,
 } from './rotina.ts';
-export type { NovaTarefa, RepositorioTarefas, TarefaResumo, TarefasDoDia } from './tarefas.ts';
+export type { Concluida, NovaTarefa, RepositorioTarefas, TarefaResumo, TarefasDoDia } from './tarefas.ts';
+export {
+  ANTI_FARM_MAX,
+  BONUS_MAX,
+  type ConfigXp,
+  calcularXp,
+  descreverXp,
+  etiquetasDoTitulo,
+  type FocoXp,
+  lerConfigXp,
+  normalizarEtiqueta,
+  type RegraXp,
+  TETO_MAX,
+  validarConfigXp,
+  XP_MAX_POR_TAREFA,
+  XP_PADRAO,
+  type XpDaConclusao,
+} from './xp.ts';

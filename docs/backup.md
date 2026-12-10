@@ -38,11 +38,12 @@ O arquivo é um JSON em UTF-8:
 ```json
 {
  "app": "my-board",
- "esquema": 1,
+ "esquema": 2,
  "exportadoEm": "2026-12-09T12:00:00.000Z",
  "tabelas": {
   "tarefas": [{ "id": "…", "titulo": "…", "prazo": "2026-12-10", "estado": "aberta", "…": "…" }],
   "conclusoes": [],
+  "xp_lancamentos": [],
   "ideias": [],
   "configuracoes": []
  }
@@ -56,4 +57,9 @@ Dá para abrir um backup fora do app com qualquer biblioteca que tenha PBKDF2 e 
 ## Compatibilidade
 
 - **`versao`** é a do envelope (cabeçalho e cifra). Um app mais antigo recusa versão maior, pedindo para atualizar. Um app novo continua abrindo as versões antigas.
-- **`esquema`** é a do conteúdo. Hoje o app restaura só backups do mesmo esquema. Quando uma migração mudar as tabelas, entra junto a conversão dos backups antigos (em `restaurarBanco`, `packages/app/src/banco/backup.ts`), e este documento ganha a versão nova.
+- **`esquema`** é a do conteúdo. O app restaura backups do seu esquema e dos anteriores, convertidos passo a passo (`converterBackup`, em [`migracoes.ts`](../packages/app/src/banco/migracoes.ts)). Backup de esquema mais novo é recusado, pedindo para atualizar o app.
+
+| Esquema | O que mudou | Backup anterior, ao restaurar |
+|---|---|---|
+| 1 | Tarefas, conclusões, ideias e configurações | — |
+| 2 | Livro-razão do XP (`xp_lancamentos`, [XP](xp.md)) | Entra com o livro vazio: conclusões antigas não rendem XP retroativo |

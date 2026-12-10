@@ -1,4 +1,4 @@
-import { somarDias } from '@my-board/core';
+import { descreverXp, somarDias, type XpDaConclusao } from '@my-board/core';
 import type { Dados } from '../dados.ts';
 import type { Tarefa } from '../tipos.ts';
 import type { AcaoDeAviso } from './notificacoes.ts';
@@ -15,6 +15,11 @@ export interface ResultadoDaAcao {
 }
 
 const RECORRENTE_NAO_ADIA = 'Tarefa que se repete não se adia: a de hoje fica para trás, sem problema, e a próxima aparece no dia dela.';
+
+/** "Concluída: Estudar · +10 XP" (sem o XP, se ele está desligado). */
+export function textoConcluida(titulo: string, xp: XpDaConclusao | null): string {
+  return `Concluída: ${titulo}${xp ? ` · ${descreverXp(xp)}` : ''}`;
+}
 
 const titulos = (ts: readonly Tarefa[]) => ts.map((t) => `“${t.titulo}”`).join(', ');
 
@@ -60,8 +65,8 @@ export async function executarAcao(dados: Dados, acao: AcaoDeAviso): Promise<Res
   const tarefa: Tarefa | undefined = [...hoje.abertas, ...hoje.proximas, ...hoje.semPrazo].find((t) => t.id === acao.tarefaId);
   if (!tarefa) return { texto: 'Essa tarefa já não está aberta.' };
   if (acao.tipo === 'concluir') {
-    await dados.concluir(tarefa.id);
-    return { texto: `Concluída: ${tarefa.titulo}`, desfazer: () => dados.reabrir(tarefa.id) };
+    const xp = await dados.concluir(tarefa.id);
+    return { texto: textoConcluida(tarefa.titulo, xp), desfazer: () => dados.reabrir(tarefa.id) };
   }
   if (tarefa.recorrencia) return { texto: RECORRENTE_NAO_ADIA };
   await dados.adiar(tarefa.id, amanha);

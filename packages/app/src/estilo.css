@@ -703,3 +703,15 @@ fieldset.tipo label {
 .novo-bloco {
   margin-top: 12px;
 }
+
+/* XP (#14) */
+.campos-xp {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.campos-xp > span {
+  display: grid;
+  gap: 8px;
+}

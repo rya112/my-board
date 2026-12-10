@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { exportarBanco, restaurarBanco } from '../src/banco/backup.ts';
 import { criarRepositorioConfiguracoes } from '../src/banco/configuracoes.ts';
 import { criarRepositorioIdeias } from '../src/banco/ideias.ts';
-import { migrar } from '../src/banco/migracoes.ts';
+import { MIGRACOES, migrar } from '../src/banco/migracoes.ts';
 import { criarRepositorioTarefas } from '../src/banco/tarefas.ts';
+import { saldoXp } from '../src/banco/xp.ts';
 import { dadosDoRepositorio, dadosEmMemoria } from '../src/dados.ts';
 import { bancoEmMemoria } from './apoio/sqlite-node.ts';
 
@@ -25,6 +26,7 @@ async function aparelho(prefixo: string) {
       ideias: criarRepositorioIdeias(banco, relogio, novoId),
       configuracoes: criarRepositorioConfiguracoes(banco, relogio),
       backup: { exportar: () => exportarBanco(banco, relogio.agora()), restaurar: (c) => restaurarBanco(banco, c) },
+      xp: { saldo: (dia: string) => saldoXp(banco, dia) },
     },
     () => DIA,
   );
@@ -56,7 +58,7 @@ describe('backup do banco', () => {
   it('ida e volta: exporta, cifra, abre e restaura num aparelho novo, igual ao original', async () => {
     const origem = await comDados();
     const exportado = await origem.dados.exportar();
-    expect(exportado.esquema).toBe(1);
+    expect(exportado.esquema).toBe(MIGRACOES.length);
     expect(exportado.tabelas.conclusoes).toHaveLength(3);
     const arquivo = await cifrarBackup(exportado, SENHA, rapido);
 
@@ -93,16 +95,16 @@ describe('backup do banco', () => {
       ['tabela desconhecida', { ...bom, tabelas: { ...bom.tabelas, sqlite_master: [] } }],
       ['CHECK recusa', { ...bom, tabelas: { ...bom.tabelas, tarefas: [{ ...tarefas[0], estado: 'perdida' }] } }],
       ['conclusão de tarefa que não existe', { ...bom, tabelas: { ...bom.tabelas, tarefas: [] } }],
-      ['banco mais novo', { ...bom, esquema: 2 }],
+      ['banco mais novo', { ...bom, esquema: MIGRACOES.length + 1 }],
       ['banco mais antigo', { ...bom, esquema: 0 }],
     ];
     for (const [nome, conteudo] of ruins) {
       await expect(destino.dados.restaurar(conteudo), nome).rejects.toThrow();
       expect(semInstante(await destino.dados.exportar()), nome).toEqual(semInstante(antes));
     }
-    // Os gatilhos voltaram mesmo depois das falhas.
+    // Os gatilhos voltaram mesmo depois das falhas (2 do livro de conclusões, 2 do livro do XP).
     expect(() => destino.db.prepare('delete from conclusoes').run()).not.toThrow();
-    expect(destino.db.prepare("select count(*) as n from sqlite_master where type = 'trigger'").get()).toEqual({ n: 2 });
+    expect(destino.db.prepare("select count(*) as n from sqlite_master where type = 'trigger'").get()).toEqual({ n: 4 });
   });
 
   it('configuração do lembrete: marca o começo na primeira leitura e guarda o último backup', async () => {

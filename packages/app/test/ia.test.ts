@@ -4,6 +4,7 @@ import { criarRepositorioConfiguracoes } from '../src/banco/configuracoes.ts';
 import { criarRepositorioIdeias } from '../src/banco/ideias.ts';
 import { migrar } from '../src/banco/migracoes.ts';
 import { criarRepositorioTarefas } from '../src/banco/tarefas.ts';
+import { saldoXp } from '../src/banco/xp.ts';
 import { type Dados, dadosDoRepositorio, dadosEmMemoria } from '../src/dados.ts';
 import { type Ia, interpretarCaptura, semIa } from '../src/ia.ts';
 import { bancoEmMemoria } from './apoio/sqlite-node.ts';
@@ -102,6 +103,7 @@ describe('configuração da IA no banco', () => {
         ideias: criarRepositorioIdeias(banco, relogio, novoId),
         configuracoes: criarRepositorioConfiguracoes(banco, relogio),
         backup: { exportar: async () => Promise.reject(new Error('não usado')), restaurar: async () => {} },
+        xp: { saldo: (dia: string) => saldoXp(banco, dia) },
       },
       () => DIA,
     );

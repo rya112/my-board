@@ -1,7 +1,7 @@
-import { type ConfigBackup, lembrarBackup, type Proposta, somarDias } from '@my-board/core';
+import { type ConfigBackup, lembrarBackup, type Proposta, somarDias, type XpDaConclusao } from '@my-board/core';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { AgendaDeHoje } from './agenda.ts';
-import type { ResultadoDaAcao } from './avisos/acoes.ts';
+import { type ResultadoDaAcao, textoConcluida } from './avisos/acoes.ts';
 import { Captura, type Compartilhado } from './Captura.tsx';
 import {
   type Acoes,
@@ -182,13 +182,16 @@ export function App({
   const amanha = somarDias(hoje.dia, 1);
   const acoes: Acoes = {
     concluir: async (t: Tarefa) => {
+      const feita: { xp: XpDaConclusao | null } = { xp: null };
       if (
         await agir(
           (h) => concluirLocal(h, t.id),
-          () => dados.concluir(t.id),
+          async () => {
+            feita.xp = await dados.concluir(t.id);
+          },
         )
       )
-        oferecerDesfazer(`Concluída: ${t.titulo}`, () => dados.reabrir(t.id));
+        oferecerDesfazer(textoConcluida(t.titulo, feita.xp), () => dados.reabrir(t.id));
     },
     adiar: (t: Tarefa) =>
       void agir(
@@ -250,7 +253,7 @@ export function App({
       <SecaoRecorrentes tarefas={hoje.recorrentes} dia={hoje.dia} parar={(t) => void acoes.remover(t)} />
       <p class="rodape">
         <a href="#avisos">🔔 Avisos</a> · <a href="#backup">💾 Backup</a> · <a href="#ia">✨ IA</a> · <a href="#agenda">📅 Agenda</a> ·{' '}
-        <a href="#rotina">🔁 Rotina</a> · <a href="#diagnostico">Diagnóstico</a> · <Versao />
+        <a href="#rotina">🔁 Rotina</a> · <a href="#xp">⭐ XP</a> · <a href="#diagnostico">Diagnóstico</a> · <Versao />
       </p>
       {lote && confirmarLote ? (
         <BarraConfirmar
