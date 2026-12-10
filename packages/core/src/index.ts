@@ -69,7 +69,7 @@ export {
   type TipoCaptura,
   validarProposta,
 } from './captura.ts';
-export { diaCurto, diaNoFuso, FUSO_PADRAO, horaNoFuso, minutosDoDia, somarDias } from './datas.ts';
+export { diaCurto, diaNoFuso, FUSO_PADRAO, horaNoFuso, instanteNoFuso, minutosDoDia, somarDias } from './datas.ts';
 export {
   type ConfigIa,
   chaveIaValida,
@@ -92,6 +92,31 @@ export {
   validarConfigIa,
 } from './ia.ts';
 export type { Ideia, RepositorioIdeias } from './ideias.ts';
-export { propostaSimples } from './interpretar.ts';
+export { lerRecorrencia, propostaSimples } from './interpretar.ts';
 export { ocorreEm, proximaOcorrencia } from './recorrencia.ts';
+export {
+  type BlocoRotina,
+  type ConfigRotina,
+  DIAS_DA_ROTINA,
+  DURACAO_MAX,
+  DURACAO_MIN,
+  descreverBloco,
+  descreverDuracao,
+  diferencaRotina,
+  type EventoRotina,
+  ehFerias,
+  type LeituraYaml,
+  lerConfigRotina,
+  lerDuracao,
+  lerHora,
+  MAX_BLOCOS,
+  type OcorrenciaRotina,
+  planejarRotina,
+  ROTINA_PADRAO,
+  rotinaDoYaml,
+  rotinaParaYaml,
+  suspensaoDaRotina,
+  validarBloco,
+  validarRotina,
+} from './rotina.ts';
 export type { NovaTarefa, RepositorioTarefas, TarefaResumo, TarefasDoDia } from './tarefas.ts';

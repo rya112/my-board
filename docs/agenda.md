@@ -21,7 +21,7 @@ Ficam de fora os eventos cancelados e os convites que a pessoa recusou. Eventos 
 
 - Vem das contas que o celular já sincroniza (Google, Outlook, calendário local). O app não faz login em nada e não usa OAuth.
 - Nada do calendário sai do celular. Os eventos não são gravados no banco do app nem vão no backup; só a configuração (ligada e quais calendários ficam de fora) vai.
-- Quem lê é o plugin nativo `CalendarioPlugin.java`, que só consulta `CalendarContract`. O app não tem a permissão de escrita (`WRITE_CALENDAR`).
+- Quem lê é o plugin nativo `CalendarioPlugin.java`, pelo `CalendarContract`. A agenda nunca escreve. A escrita (`WRITE_CALENDAR`) é pedida só pela [rotina](rotina.md), e só no calendário "Rotina" que o app cria.
 
 ## Limites
 

@@ -84,10 +84,18 @@ const MUDAM_TAREFAS = [
   'restaurar',
 ] as const;
 
-/** Os mesmos dados, mas cada mudança em tarefas ou nos avisos dispara `reagendar` (sem esperar). */
-export function comReagendamento(dados: Dados, disparar: () => void): Dados {
+/** O que muda a rotina no calendário (#12): os blocos, as férias, a agenda (eventos "Férias") e o backup. */
+export const MUDAM_ROTINA = ['salvarConfigRotina', 'salvarAvisos', 'salvarConfigAgenda', 'restaurar'] as const;
+
+type Mudanca = (typeof MUDAM_TAREFAS)[number] | (typeof MUDAM_ROTINA)[number];
+
+/**
+ * Os mesmos dados, mas cada mudança em `nomes` (por padrão, tarefas e avisos) dispara
+ * `disparar` (sem esperar).
+ */
+export function comReagendamento(dados: Dados, disparar: () => void, nomes: readonly Mudanca[] = MUDAM_TAREFAS): Dados {
   const embrulhado: Dados = { ...dados };
-  for (const nome of MUDAM_TAREFAS) {
+  for (const nome of nomes) {
     const original = dados[nome] as (...args: unknown[]) => Promise<void>;
     (embrulhado as unknown as Record<string, unknown>)[nome] = async (...args: unknown[]) => {
       await original(...args);

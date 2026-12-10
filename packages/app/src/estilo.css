@@ -671,3 +671,35 @@ fieldset.tipo label {
   height: 12px;
   border-radius: 50%;
 }
+
+/* Rotina (#12) */
+.bloco .titulo {
+  padding: 12px 6px;
+}
+
+.acao-bloco {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--dica);
+  font-size: 18px;
+}
+
+.campos-bloco {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.campos-bloco > span {
+  display: grid;
+  gap: 8px;
+}
+
+.arquivo-rotina {
+  margin-top: 24px;
+}
+
+.novo-bloco {
+  margin-top: 12px;
+}
