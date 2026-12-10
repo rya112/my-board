@@ -95,6 +95,16 @@ export {
 export type { Ideia, RepositorioIdeias } from './ideias.ts';
 export { lerRecorrencia, propostaSimples } from './interpretar.ts';
 export {
+  descreverMissoes,
+  lerMissoes,
+  MAX_MISSOES,
+  MISSOES_PADRAO,
+  type Missao,
+  NOME_MISSAO_MAX,
+  validarMissoes,
+  xpDaMissao,
+} from './missoes.ts';
+export {
   type CelulaDoMapa,
   CUSTO_MAX,
   type EstadoNoMapa,

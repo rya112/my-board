@@ -165,6 +165,8 @@ describe.each([
     await dados.salvarAvisos({ ...(await dados.avisos()), ligados: true });
     await dados.salvarConfigSemana(META);
     await concluirHoje(dados, 'Estudar #estudo');
+    // Missões (#17): a da peça já marcada; as outras duas entram no aviso.
+    await dados.marcarMissao('peca');
     const planos: (readonly AvisoPlanejado[])[] = [];
     const agenda: Agenda = { permissao: async () => 'concedida', agendar: async (p) => void planos.push(p) };
     // 10:00 em São Paulo.
@@ -179,6 +181,7 @@ describe.each([
         'Semana com dias congelados (férias, pausa ou antes de ligar): não quebra a sequência.',
         'Nenhuma semana na sequência ainda.',
         'Falta: #estudo: 1 de 2 dias.',
+        'Missões: falta Métricas de domingo registradas · Pós 5/5.',
       ],
     });
   });

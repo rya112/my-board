@@ -8,10 +8,12 @@ import {
   calcularXp,
   type Esforco,
   lerConfigXp,
+  type Missao,
   motivoParaNaoResgatar,
   type Recompensa,
   type Resgate,
   type XpDaConclusao,
+  xpDaMissao,
 } from '@my-board/core';
 import type { Banco, Executor } from './banco.ts';
 import type { Relogio } from './tarefas.ts';
@@ -24,10 +26,14 @@ export async function configXpDoBanco(ex: Executor): Promise<ConfigXp> {
   return lerConfigXp(linha ? (JSON.parse(linha.valor) as unknown) : undefined);
 }
 
-/** O XP ganho no dia (sem os resgates, que gastam saldo mas não mexem no teto do dia). */
-async function saldoNoDia(ex: Executor, dia: string): Promise<number> {
+/**
+ * O XP ganho no dia, sem os resgates (gastam saldo, não são ganho). `soTarefas`: só conclusões
+ * e estornos, para o teto do dia (o XP extra das missões não come o teto das tarefas).
+ */
+async function saldoNoDia(ex: Executor, dia: string, soTarefas = false): Promise<number> {
+  const filtro = soTarefas ? `motivo in ('conclusao', 'estorno')` : `motivo <> 'resgate'`;
   const [linha] = await ex.consultar<{ total: number | null }>(
-    `select sum(pontos) as total from xp_lancamentos where dia = ? and motivo <> 'resgate'`,
+    `select sum(pontos) as total from xp_lancamentos where dia = ? and ${filtro}`,
     [dia],
   );
   return Number(linha?.total ?? 0);
@@ -62,7 +68,7 @@ export async function lancarConclusao(
     titulo: tarefa.titulo,
     criadaEm: tarefa.criadaEm,
     concluidaEm: agora.toISOString(),
-    jaNoDia: await saldoNoDia(ex, dia),
+    jaNoDia: await saldoNoDia(ex, dia, true),
   });
   if (!xp) return null;
   await ex.executar(
@@ -151,12 +157,69 @@ export async function resgates(banco: Banco): Promise<Resgate[]> {
   return linhas.map((l) => ({ id: l.id, dia: l.dia, nome: l.nome ?? 'Recompensa', custo: Number(l.custo) }));
 }
 
+/** Os ids das missões marcadas na semana que começa em `semana` (marcações menos estornos). */
+export async function missoesFeitas(ex: Executor, semana: string): Promise<string[]> {
+  const linhas = await ex.consultar<{ missao_id: string }>(
+    `select missao_id from xp_lancamentos
+      where ocorrencia = ? and missao_id is not null and motivo in ('missao', 'missao-estorno')
+      group by missao_id
+     having sum(case motivo when 'missao' then 1 else -1 end) > 0
+      order by min(rowid)`,
+    [semana],
+  );
+  return linhas.map((l) => l.missao_id);
+}
+
+/**
+ * Marca a missão na semana: lança o XP extra (0 com o XP desligado, mas a marcação fica).
+ * Devolve o XP lançado. Recusa marcar duas vezes na mesma semana.
+ */
+export async function marcarMissao(banco: Banco, { novoId, agora, dia }: Contexto, missao: Missao, semana: string): Promise<number> {
+  return banco.transacao(async (tx) => {
+    if ((await missoesFeitas(tx, semana)).includes(missao.id)) throw new Error('Essa missão já foi marcada nesta semana.');
+    const pontos = xpDaMissao(await configXpDoBanco(tx), missao);
+    await tx.executar(
+      `insert into xp_lancamentos (id, tarefa_id, ocorrencia, dia, pontos, motivo, regra, registrado_em, descricao, missao_id)
+       values (?, null, ?, ?, ?, 'missao', null, ?, ?, ?)`,
+      [novoId(), semana, dia, pontos, agora.toISOString(), missao.nome, missao.id],
+    );
+    return pontos;
+  });
+}
+
+/** Desmarca: estorna o XP da última marcação, no dia em que ele entrou. */
+export async function desmarcarMissao(
+  banco: Banco,
+  { novoId, agora }: Omit<Contexto, 'dia'>,
+  missaoId: string,
+  semana: string,
+): Promise<void> {
+  await banco.transacao(async (tx) => {
+    if (!(await missoesFeitas(tx, semana)).includes(missaoId)) throw new Error('Essa missão não está marcada nesta semana.');
+    const [ultima] = await tx.consultar<{ pontos: number; dia: string; descricao: string | null }>(
+      `select pontos, dia, descricao from xp_lancamentos
+        where missao_id = ? and ocorrencia = ? and motivo = 'missao'
+        order by registrado_em desc, rowid desc limit 1`,
+      [missaoId, semana],
+    );
+    if (!ultima) throw new Error('Essa missão não está marcada nesta semana.');
+    await tx.executar(
+      `insert into xp_lancamentos (id, tarefa_id, ocorrencia, dia, pontos, motivo, regra, registrado_em, descricao, missao_id)
+       values (?, null, ?, ?, ?, 'missao-estorno', null, ?, ?, ?)`,
+      [novoId(), semana, ultima.dia, -Number(ultima.pontos), agora.toISOString(), ultima.descricao, missaoId],
+    );
+  });
+}
+
 /** O que os `Dados` usam do livro-razão do XP. */
 export interface RepositorioXp {
   saldo(dia: string): Promise<{ hoje: number; total: number }>;
   resumo(de: string, ate: string): Promise<ResumoXp>;
   resgatar(recompensa: Recompensa): Promise<Resgate>;
   resgates(): Promise<Resgate[]>;
+  missoesFeitas(semana: string): Promise<string[]>;
+  marcarMissao(missao: Missao, semana: string): Promise<number>;
+  desmarcarMissao(missaoId: string, semana: string): Promise<void>;
 }
 
 export function repositorioXp(banco: Banco, relogio: Relogio, novoId: () => string = () => crypto.randomUUID()): RepositorioXp {
@@ -165,5 +228,8 @@ export function repositorioXp(banco: Banco, relogio: Relogio, novoId: () => stri
     resumo: (de, ate) => resumoXp(banco, de, ate),
     resgatar: (r) => resgatar(banco, { novoId, agora: relogio.agora(), dia: relogio.dia() }, r),
     resgates: () => resgates(banco),
+    missoesFeitas: (semana) => missoesFeitas(banco, semana),
+    marcarMissao: (m, semana) => marcarMissao(banco, { novoId, agora: relogio.agora(), dia: relogio.dia() }, m, semana),
+    desmarcarMissao: (id, semana) => desmarcarMissao(banco, { novoId, agora: relogio.agora() }, id, semana),
   };
 }

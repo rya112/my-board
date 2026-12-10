@@ -18,6 +18,7 @@
 # 6f. a tela Semana liga a contagem (a migração 3 rodou: a tabela das semanas fechadas existe);
 # 6g. a tela Progresso abre (a migração 4 rodou: a lista de resgates lê a coluna nova) e
 #     grava uma recompensa na loja;
+# 6h. a tela Missões marca uma missão (a migração 5 rodou: a coluna missao_id existe);
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
 #    app não é depurável.
 set -euo pipefail
@@ -415,6 +416,14 @@ sleep 1
 clicar_botao 'Salvar loja' || falhar "Botão Salvar loja não encontrado."
 esperar 'Loja salva.' || falhar "A loja não foi salva."
 echo "Progresso: $(grep -o 'Nível [0-9]* · [0-9]* XP ganhos' emulador/texto.txt), loja com uma recompensa."
+
+# Missões (#17): marcar grava em xp_lancamentos.missao_id, criada pela migração 5.
+js 'location.hash = "#missoes"' >/dev/null || falhar "Não deu para abrir a tela Missões."
+esperar '0 de 3 missões da semana.' || falhar "A tela Missões não abriu."
+js "([...document.querySelectorAll('.missao')].find((b) => b.textContent.includes('Pós 5/5')).click(), 'ok')" >/dev/null ||
+  falhar "Missão Pós 5/5 não encontrada."
+esperar 'Missão cumprida: Pós 5/5' || falhar "A missão não foi marcada."
+echo "Missões: $(grep -o '[0-9]* de [0-9]* missões da semana' emulador/texto.txt)."
 
 if [ -n "$apk_release" ]; then
   # Outra assinatura: o Android só aceita por cima depois de desinstalar.

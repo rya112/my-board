@@ -80,8 +80,9 @@ export function avisoDeDomingo(
       // Desligada: nem lê a agenda.
       if (!(await dados.configSemana()).ligada) return null;
       const s = await situacaoDaSemana(dados, ferias, hoje);
-      const avisos = await dados.avisos();
-      return planejarAvisoDaSemana({ ...s, hoje, agora: horaNoFuso(agora, fuso), ferias: avisos.ferias });
+      const [avisos, missoes, { feitas }] = await Promise.all([dados.avisos(), dados.missoes(), dados.missoesDaSemana()]);
+      const missoesPendentes = missoes.filter((m) => !feitas.includes(m.id)).map((m) => m.nome);
+      return planejarAvisoDaSemana({ ...s, hoje, agora: horaNoFuso(agora, fuso), ferias: avisos.ferias, missoesPendentes });
     } catch (e) {
       console.error('Não foi possível planejar o aviso da semana', e);
       return null;

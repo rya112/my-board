@@ -289,6 +289,8 @@ export interface EntradaAvisoDaSemana {
   readonly agora: string;
   /** As férias dos avisos (#38): nelas, nenhum aviso sai. */
   readonly ferias: Ferias | null;
+  /** As missões (#17) ainda não marcadas nesta semana: o prazo delas também é domingo. */
+  readonly missoesPendentes?: readonly string[];
 }
 
 /**
@@ -296,10 +298,22 @@ export interface EntradaAvisoDaSemana {
  * então sai com o que valer na hora). Nada se a semana está desligada, pausada, sem horário,
  * se o domingo cai nas férias dos avisos ou se o horário de hoje já passou.
  */
-export function planejarAvisoDaSemana({ config, atual, sequenciaAntes, hoje, agora, ferias }: EntradaAvisoDaSemana): AvisoPlanejado | null {
+export function planejarAvisoDaSemana({
+  config,
+  atual,
+  sequenciaAntes,
+  hoje,
+  agora,
+  ferias,
+  missoesPendentes = [],
+}: EntradaAvisoDaSemana): AvisoPlanejado | null {
   if (!config.ligada || config.aviso === null || pausada(config)) return null;
   const domingo = somarDias(atual.inicio, 6);
   if (emFerias(domingo, ferias) || (domingo === hoje && config.aviso <= agora)) return null;
-  const { titulo, corpo, linhas } = avisoDaSemana(atual, sequenciaAntes);
+  const semana = avisoDaSemana(atual, sequenciaAntes);
+  const missoes = missoesPendentes.length > 0 ? [`Missões: falta ${missoesPendentes.join(' · ')}.`] : [];
+  const titulo = semana.titulo;
+  const corpo = [semana.corpo, ...missoes].join(' ');
+  const linhas = [...semana.linhas, ...missoes];
   return { id: ID_AVISO_SEMANA, tipo: 'semana', dia: domingo, hora: config.aviso, titulo, corpo, linhas, acoes: null, tarefaId: null };
 }

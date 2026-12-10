@@ -15,6 +15,7 @@ Cada tarefa concluída rende XP. O XP só conta o que você fez: atrasar, adiar 
 - **Teto por dia.** Quando o saldo do dia chega ao teto, as próximas conclusões rendem só o que falta, e depois nada. O teto recomeça à meia-noite (no fuso do celular).
 - **Anti-farm.** Tarefa concluída menos de N minutos depois de criada não rende XP. A barra "Concluída" diz isso.
 - **Recorrentes** (#13): cada ocorrência rende à parte.
+- **Missões** (#17): marcar uma [missão semanal](missoes.md) rende o XP extra dela, fora do teto do dia.
 
 Mudar as regras vale para as próximas conclusões. O que já entrou não é recalculado.
 

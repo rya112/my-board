@@ -108,6 +108,12 @@ export const MIGRACOES: readonly string[] = [
   `
   alter table xp_lancamentos add column descricao text;
   `,
+  // 5: missões semanais (#17). Marcar é um lançamento 'missao' (ocorrencia = a segunda-feira
+  // da semana); desmarcar, um 'missao-estorno'. missao_id liga as marcações à missão.
+  `
+  alter table xp_lancamentos add column missao_id text;
+  create index xp_lancamentos_missao on xp_lancamentos (missao_id, ocorrencia);
+  `,
 ];
 
 /**
@@ -122,6 +128,8 @@ const CONVERSOES: Readonly<Record<number, (tabelas: Readonly<Record<string, read
     2: (tabelas) => ({ ...tabelas, semanas: [] }),
     // 3 → 4: a coluna nova (descricao) fica vazia nos lançamentos antigos.
     3: (tabelas) => tabelas,
+    // 4 → 5: nenhuma missão marcada (a coluna missao_id fica vazia nos lançamentos antigos).
+    4: (tabelas) => tabelas,
   };
 
 /** O backup no formato da versão `para`, ou o motivo de não dar. */

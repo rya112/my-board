@@ -156,7 +156,7 @@ describe('Progresso no banco', () => {
         configuracoes: [],
       },
     };
-    expect(converterBackup(antigo, MIGRACOES.length).esquema).toBe(4);
+    expect(converterBackup(antigo, MIGRACOES.length).esquema).toBe(MIGRACOES.length);
     const { dados } = await noBanco();
     await dados.restaurar(antigo);
     expect(await dados.resgates()).toEqual([]);

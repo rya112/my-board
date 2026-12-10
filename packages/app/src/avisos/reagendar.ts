@@ -86,6 +86,10 @@ const MUDAM_TAREFAS = [
   'salvarAvisos',
   'salvarConfigAgenda',
   'salvarConfigSemana',
+  // As missões pendentes entram no aviso de domingo (#17).
+  'salvarMissoes',
+  'marcarMissao',
+  'desmarcarMissao',
   'restaurar',
 ] as const;
 

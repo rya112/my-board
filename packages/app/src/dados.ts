@@ -13,6 +13,7 @@ import {
   type ConteudoBackup,
   calcularXp,
   type Ideia,
+  inicioDaSemana,
   type LinhaBackup,
   lerConfigAgenda,
   lerConfigAvisos,
@@ -21,7 +22,9 @@ import {
   lerConfigRotina,
   lerConfigSemana,
   lerConfigXp,
+  lerMissoes,
   lerRecompensas,
+  type Missao,
   motivoParaNaoResgatar,
   ocorreEm,
   type Proposta,
@@ -39,9 +42,11 @@ import {
   validarConfigIa,
   validarConfigSemana,
   validarConfigXp,
+  validarMissoes,
   validarRecompensas,
   validarRotina,
   type XpDaConclusao,
+  xpDaMissao,
 } from '@my-board/core';
 import type { RepositorioConfiguracoes } from './banco/configuracoes.ts';
 import { converterBackup, MIGRACOES } from './banco/migracoes.ts';
@@ -122,6 +127,16 @@ export interface Dados {
   resgatar(id: string): Promise<Resgate>;
   /** Os resgates, do mais novo para o mais antigo. */
   resgates(): Promise<Resgate[]>;
+  /** Missões semanais (#17): as definidas nas configurações. */
+  missoes(): Promise<Missao[]>;
+  /** Recusa (com a mensagem para a tela) uma lista inválida. */
+  salvarMissoes(lista: readonly Missao[]): Promise<void>;
+  /** A semana atual (a segunda-feira) e os ids das missões marcadas nela. */
+  missoesDaSemana(): Promise<{ semana: string; feitas: string[] }>;
+  /** Marca na semana atual e lança o XP extra; devolve o XP lançado. */
+  marcarMissao(id: string): Promise<number>;
+  /** Desmarca na semana atual, estornando o XP. */
+  desmarcarMissao(id: string): Promise<void>;
 }
 
 /** Chaves na tabela `configuracoes`. */
@@ -133,12 +148,18 @@ export const CHAVE_AGENDA = 'agenda';
 export const CHAVE_ROTINA = 'rotina';
 export const CHAVE_SEMANA = 'semana';
 export const CHAVE_RECOMPENSAS = 'recompensas';
+export const CHAVE_MISSOES = 'missoes';
 export { CHAVE_XP };
 
 const ESQUEMA_ATUAL = MIGRACOES.length;
 
 function exigirConfigXpValida(config: ConfigXp): void {
   const erro = validarConfigXp(config);
+  if (erro) throw new Error(erro);
+}
+
+function exigirMissoesValidas(lista: readonly Missao[]): void {
+  const erro = validarMissoes(lista);
   if (erro) throw new Error(erro);
 }
 
@@ -191,8 +212,10 @@ interface Lancamento {
   motivo: string;
   regra: string | null;
   registrado_em: string;
-  /** O nome da recompensa, num resgate. */
+  /** O nome da recompensa, num resgate; o da missão, numa missão. */
   descricao?: string | null;
+  /** Numa missão (#17). */
+  missao_id?: string | null;
 }
 
 /** Os exemplos e o que vem sem data: criados há muito tempo, para a regra anti-farm não valer. */
@@ -223,7 +246,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       titulo: r.tarefa.titulo,
       criadaEm: r.criadaEm,
       concluidaEm: instante,
-      jaNoDia: somaXp((l) => l.dia === hoje && l.motivo !== 'resgate'),
+      jaNoDia: somaXp((l) => l.dia === hoje && (l.motivo === 'conclusao' || l.motivo === 'estorno')),
     });
     if (xp) {
       livroXp.push({
@@ -268,6 +291,17 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
   let semana = lerConfigSemana(undefined);
   let semanas: SemanaFechada[] = [];
   let recompensas: Recompensa[] = [];
+  let missoes = lerMissoes(undefined);
+  /** Ids das missões marcadas na semana que começa em `semana`. */
+  const feitasNaSemana = (semana: string) => {
+    const conta = new Map<string, number>();
+    for (const l of livroXp) {
+      if (l.ocorrencia !== semana || !l.missao_id) continue;
+      if (l.motivo === 'missao') conta.set(l.missao_id, (conta.get(l.missao_id) ?? 0) + 1);
+      if (l.motivo === 'missao-estorno') conta.set(l.missao_id, (conta.get(l.missao_id) ?? 0) - 1);
+    }
+    return [...conta].filter(([, n]) => n > 0).map(([id]) => id);
+  };
   let contador = 0;
 
   function aberta(id: string): Registro {
@@ -438,6 +472,49 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       livroXp.push(lancamento);
       return { id: lancamento.id, dia: lancamento.dia, nome: r.nome, custo: r.custo };
     },
+    async missoes() {
+      return missoes;
+    },
+    async salvarMissoes(lista) {
+      exigirMissoesValidas(lista);
+      missoes = lista.map((m) => ({ ...m, nome: m.nome.trim() }));
+    },
+    async missoesDaSemana() {
+      const semana = inicioDaSemana(dia());
+      return { semana, feitas: feitasNaSemana(semana) };
+    },
+    async marcarMissao(id) {
+      const m = missoes.find((x) => x.id === id);
+      if (!m) throw new Error('Essa missão não existe mais.');
+      const semana = inicioDaSemana(dia());
+      if (feitasNaSemana(semana).includes(id)) throw new Error('Essa missão já foi marcada nesta semana.');
+      const pontos = xpDaMissao(configXp, m);
+      livroXp.push({
+        id: `xp-${++contador}`,
+        tarefa_id: null,
+        ocorrencia: semana,
+        dia: dia(),
+        pontos,
+        motivo: 'missao',
+        regra: null,
+        registrado_em: agora().toISOString(),
+        descricao: m.nome,
+        missao_id: id,
+      });
+      return pontos;
+    },
+    async desmarcarMissao(id) {
+      const semana = inicioDaSemana(dia());
+      const ultima = livroXp.filter((l) => l.missao_id === id && l.ocorrencia === semana && l.motivo === 'missao').at(-1);
+      if (!ultima || !feitasNaSemana(semana).includes(id)) throw new Error('Essa missão não está marcada nesta semana.');
+      livroXp.push({
+        ...ultima,
+        id: `xp-${++contador}`,
+        pontos: -ultima.pontos,
+        motivo: 'missao-estorno',
+        registrado_em: agora().toISOString(),
+      });
+    },
     async resgates() {
       return livroXp
         .filter((l) => l.motivo === 'resgate')
@@ -477,6 +554,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       configuracoes.push({ chave: CHAVE_XP, valor: JSON.stringify(configXp), atualizada_em: agora });
       configuracoes.push({ chave: CHAVE_SEMANA, valor: JSON.stringify(semana), atualizada_em: agora });
       configuracoes.push({ chave: CHAVE_RECOMPENSAS, valor: JSON.stringify(recompensas), atualizada_em: agora });
+      configuracoes.push({ chave: CHAVE_MISSOES, valor: JSON.stringify(missoes), atualizada_em: agora });
       return {
         app: 'my-board',
         esquema: ESQUEMA_ATUAL,
@@ -534,6 +612,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
         regra: typeof l.regra === 'string' ? l.regra : null,
         registrado_em: texto(l.registrado_em, 'registrado_em'),
         descricao: typeof l.descricao === 'string' ? l.descricao : null,
+        missao_id: typeof l.missao_id === 'string' ? l.missao_id : null,
       }));
       const novasSemanas: SemanaFechada[] = (conteudo.tabelas.semanas ?? []).map((l) => ({
         inicio: texto(l.inicio, 'inicio'),
@@ -562,6 +641,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       semana = lerConfigSemana(config.get(CHAVE_SEMANA));
       semanas = novasSemanas;
       recompensas = lerRecompensas(config.get(CHAVE_RECOMPENSAS));
+      missoes = lerMissoes(config.get(CHAVE_MISSOES));
     },
     async removerIdeia(id) {
       const i = listaIdeias.findIndex((x) => x.id === id);
@@ -733,5 +813,23 @@ export function dadosDoRepositorio(
       return xp.resgatar(r);
     },
     resgates: () => xp.resgates(),
+    missoes: async () => lerMissoes(await configuracoes.ler(CHAVE_MISSOES)),
+    async salvarMissoes(lista) {
+      exigirMissoesValidas(lista);
+      await configuracoes.gravar(
+        CHAVE_MISSOES,
+        lista.map((m) => ({ ...m, nome: m.nome.trim() })),
+      );
+    },
+    async missoesDaSemana() {
+      const semana = inicioDaSemana(dia());
+      return { semana, feitas: await xp.missoesFeitas(semana) };
+    },
+    async marcarMissao(id) {
+      const m = lerMissoes(await configuracoes.ler(CHAVE_MISSOES)).find((x) => x.id === id);
+      if (!m) throw new Error('Essa missão não existe mais.');
+      return xp.marcarMissao(m, inicioDaSemana(dia()));
+    },
+    desmarcarMissao: (id) => xp.desmarcarMissao(id, inicioDaSemana(dia())),
   };
 }
