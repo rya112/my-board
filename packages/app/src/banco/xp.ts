@@ -3,8 +3,18 @@
  * XP calculado pelo `core`; desfazer lança o estorno do que aquela conclusão rendeu. As funções
  * recebem o executor da transação da própria conclusão: ou entram as duas coisas, ou nenhuma.
  */
-import { type ConfigXp, calcularXp, type Esforco, lerConfigXp, type XpDaConclusao } from '@my-board/core';
+import {
+  type ConfigXp,
+  calcularXp,
+  type Esforco,
+  lerConfigXp,
+  motivoParaNaoResgatar,
+  type Recompensa,
+  type Resgate,
+  type XpDaConclusao,
+} from '@my-board/core';
 import type { Banco, Executor } from './banco.ts';
+import type { Relogio } from './tarefas.ts';
 
 /** Chave da configuração do XP na tabela `configuracoes`. */
 export const CHAVE_XP = 'xp';
@@ -14,8 +24,18 @@ export async function configXpDoBanco(ex: Executor): Promise<ConfigXp> {
   return lerConfigXp(linha ? (JSON.parse(linha.valor) as unknown) : undefined);
 }
 
+/** O XP ganho no dia (sem os resgates, que gastam saldo mas não mexem no teto do dia). */
 async function saldoNoDia(ex: Executor, dia: string): Promise<number> {
-  const [linha] = await ex.consultar<{ total: number | null }>('select sum(pontos) as total from xp_lancamentos where dia = ?', [dia]);
+  const [linha] = await ex.consultar<{ total: number | null }>(
+    `select sum(pontos) as total from xp_lancamentos where dia = ? and motivo <> 'resgate'`,
+    [dia],
+  );
+  return Number(linha?.total ?? 0);
+}
+
+/** O saldo para gastar na loja: tudo o que entrou menos estornos e resgates. */
+async function saldoTotal(ex: Executor): Promise<number> {
+  const [linha] = await ex.consultar<{ total: number | null }>('select sum(pontos) as total from xp_lancamentos');
   return Number(linha?.total ?? 0);
 }
 
@@ -79,8 +99,71 @@ export async function estornarConclusao(
   return saldo;
 }
 
-/** O saldo de XP de hoje e o total. */
+/** O XP ganho hoje e o saldo (o que sobra depois dos resgates). */
 export async function saldoXp(banco: Banco, dia: string): Promise<{ hoje: number; total: number }> {
-  const [linha] = await banco.consultar<{ total: number | null }>('select sum(pontos) as total from xp_lancamentos');
-  return { hoje: await saldoNoDia(banco, dia), total: Number(linha?.total ?? 0) };
+  return { hoje: await saldoNoDia(banco, dia), total: await saldoTotal(banco) };
+}
+
+export interface ResumoXp {
+  /** Ganho desde sempre, sem contar resgates: é o que dá o nível. */
+  readonly ganho: number;
+  /** O que dá para gastar na loja. */
+  readonly saldo: number;
+  /** Ganho entre `de` e `ate` (a semana, na tela de progresso). */
+  readonly periodo: number;
+}
+
+export async function resumoXp(banco: Banco, de: string, ate: string): Promise<ResumoXp> {
+  const [linha] = await banco.consultar<{ ganho: number | null; saldo: number | null; periodo: number | null }>(
+    `select sum(case when motivo <> 'resgate' then pontos end) as ganho,
+            sum(pontos) as saldo,
+            sum(case when motivo <> 'resgate' and dia between ? and ? then pontos end) as periodo
+       from xp_lancamentos`,
+    [de, ate],
+  );
+  return { ganho: Number(linha?.ganho ?? 0), saldo: Number(linha?.saldo ?? 0), periodo: Number(linha?.periodo ?? 0) };
+}
+
+/**
+ * Resgata uma recompensa: um lançamento negativo, só se o saldo cobrir (o saldo nunca fica
+ * negativo). Numa transação, para dois toques seguidos não gastarem o mesmo XP duas vezes.
+ */
+export async function resgatar(banco: Banco, { novoId, agora, dia }: Contexto, recompensa: Recompensa): Promise<Resgate> {
+  return banco.transacao(async (tx) => {
+    const motivo = motivoParaNaoResgatar(await saldoTotal(tx), recompensa.custo);
+    if (motivo) throw new Error(motivo);
+    const id = novoId();
+    await tx.executar(
+      `insert into xp_lancamentos (id, tarefa_id, ocorrencia, dia, pontos, motivo, regra, registrado_em, descricao)
+       values (?, null, null, ?, ?, 'resgate', null, ?, ?)`,
+      [id, dia, -recompensa.custo, agora.toISOString(), recompensa.nome],
+    );
+    return { id, dia, nome: recompensa.nome, custo: recompensa.custo };
+  });
+}
+
+/** Os resgates, do mais novo para o mais antigo. */
+export async function resgates(banco: Banco): Promise<Resgate[]> {
+  const linhas = await banco.consultar<{ id: string; dia: string; nome: string | null; custo: number }>(
+    `select id, dia, descricao as nome, -pontos as custo from xp_lancamentos
+      where motivo = 'resgate' order by registrado_em desc, rowid desc`,
+  );
+  return linhas.map((l) => ({ id: l.id, dia: l.dia, nome: l.nome ?? 'Recompensa', custo: Number(l.custo) }));
+}
+
+/** O que os `Dados` usam do livro-razão do XP. */
+export interface RepositorioXp {
+  saldo(dia: string): Promise<{ hoje: number; total: number }>;
+  resumo(de: string, ate: string): Promise<ResumoXp>;
+  resgatar(recompensa: Recompensa): Promise<Resgate>;
+  resgates(): Promise<Resgate[]>;
+}
+
+export function repositorioXp(banco: Banco, relogio: Relogio, novoId: () => string = () => crypto.randomUUID()): RepositorioXp {
+  return {
+    saldo: (dia) => saldoXp(banco, dia),
+    resumo: (de, ate) => resumoXp(banco, de, ate),
+    resgatar: (r) => resgatar(banco, { novoId, agora: relogio.agora(), dia: relogio.dia() }, r),
+    resgates: () => resgates(banco),
+  };
 }

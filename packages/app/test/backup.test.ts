@@ -6,7 +6,7 @@ import { criarRepositorioIdeias } from '../src/banco/ideias.ts';
 import { MIGRACOES, migrar } from '../src/banco/migracoes.ts';
 import { repositorioSemanas } from '../src/banco/semanas.ts';
 import { criarRepositorioTarefas } from '../src/banco/tarefas.ts';
-import { saldoXp } from '../src/banco/xp.ts';
+import { repositorioXp } from '../src/banco/xp.ts';
 import { dadosDoRepositorio, dadosEmMemoria } from '../src/dados.ts';
 import { bancoEmMemoria } from './apoio/sqlite-node.ts';
 
@@ -27,7 +27,7 @@ async function aparelho(prefixo: string) {
       ideias: criarRepositorioIdeias(banco, relogio, novoId),
       configuracoes: criarRepositorioConfiguracoes(banco, relogio),
       backup: { exportar: () => exportarBanco(banco, relogio.agora()), restaurar: (c) => restaurarBanco(banco, c) },
-      xp: { saldo: (dia: string) => saldoXp(banco, dia) },
+      xp: repositorioXp(banco, relogio),
       semanas: repositorioSemanas(banco),
     },
     () => DIA,

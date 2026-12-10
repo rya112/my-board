@@ -103,6 +103,11 @@ export const MIGRACOES: readonly string[] = [
     select raise(abort, 'semanas só aceita inserção');
   end;
   `,
+  // 4: resgates da loja de recompensas (#16). Um resgate é um lançamento negativo no livro do
+  // XP (motivo 'resgate', sem tarefa); a descrição guarda o nome da recompensa naquele dia.
+  `
+  alter table xp_lancamentos add column descricao text;
+  `,
 ];
 
 /**
@@ -115,6 +120,8 @@ const CONVERSOES: Readonly<Record<number, (tabelas: Readonly<Record<string, read
     1: (tabelas) => ({ ...tabelas, xp_lancamentos: [] }),
     // 2 → 3: nenhuma semana fechada; a contagem começa quando a semana for ligada.
     2: (tabelas) => ({ ...tabelas, semanas: [] }),
+    // 3 → 4: a coluna nova (descricao) fica vazia nos lançamentos antigos.
+    3: (tabelas) => tabelas,
   };
 
 /** O backup no formato da versão `para`, ou o motivo de não dar. */

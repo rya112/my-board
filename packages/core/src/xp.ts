@@ -1,8 +1,8 @@
 /**
  * Motor de XP (#14): quanto vale concluir uma tarefa. Puro: quem grava o livro-razão
  * (`xp_lancamentos`) é o app. Cada mecânica pode ser desligada, e nada tira pontos por atraso:
- * o único lançamento negativo é o estorno de uma conclusão desfeita (e, mais tarde, o resgate
- * de uma recompensa que a pessoa escolher).
+ * os únicos lançamentos negativos são o estorno de uma conclusão desfeita e o resgate de uma
+ * recompensa que a pessoa escolher (#16).
  */
 import type { Esforco } from './index.ts';
 

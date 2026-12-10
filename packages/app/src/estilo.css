@@ -732,3 +732,193 @@ fieldset.tipo label {
 .meta-semana select {
   min-width: 0;
 }
+
+/* Progresso (#16): nível, mapas de calor, árvore e loja. */
+.progresso {
+  --calor-0: var(--fundo-secao);
+  --calor-1: #c6e48b;
+  --calor-2: #7bc96f;
+  --calor-3: #239a3b;
+  --calor-4: #196127;
+  --copa: #3f9a4a;
+  --tronco: #8a5a3b;
+}
+
+@media (prefers-color-scheme: dark) {
+  .progresso {
+    --calor-1: #0e4429;
+    --calor-2: #006d32;
+    --calor-3: #26a641;
+    --calor-4: #39d353;
+    --copa: #2f8a3c;
+    --tronco: #a0704f;
+  }
+}
+
+.barra-nivel {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--destaque);
+}
+
+.celula {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--calor-0);
+  vertical-align: middle;
+}
+
+.calor-1 {
+  background: var(--calor-1);
+}
+.calor-2 {
+  background: var(--calor-2);
+}
+.calor-3 {
+  background: var(--calor-3);
+}
+.calor-4 {
+  background: var(--calor-4);
+}
+.dia-futuro {
+  background: transparent;
+  outline: 1px dashed var(--fundo-secao);
+  outline-offset: -1px;
+}
+.dia-hoje {
+  outline: 2px solid var(--destaque);
+  outline-offset: 0;
+}
+
+.mapa-dias {
+  display: flex;
+  align-items: flex-start;
+  gap: 3px;
+  overflow-x: auto;
+}
+
+.mapa-coluna,
+.mapa-rotulos {
+  display: grid;
+  grid-template-rows: repeat(7, 14px);
+  gap: 3px;
+}
+
+.mapa-rotulos {
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--dica);
+  margin-right: 2px;
+}
+
+.mapa-semanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.mapa-semanas .celula {
+  width: 18px;
+  height: 18px;
+}
+
+.semana-cumprida {
+  background: var(--calor-3);
+}
+.semana-congelada {
+  background: #7fb8e0;
+}
+.semana-nao-cumprida {
+  background: var(--perigo);
+  opacity: 0.55;
+}
+.semana-em-andamento {
+  background: transparent;
+  outline: 2px solid var(--destaque);
+  outline-offset: -2px;
+}
+
+.legenda .celula {
+  width: 12px;
+  height: 12px;
+  margin: 0 2px;
+}
+
+.arvore-bloco {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.arvore {
+  flex: 0 0 96px;
+  width: 96px;
+  height: 96px;
+}
+
+.arvore-chao {
+  fill: var(--fundo-secao);
+}
+.arvore-semente {
+  fill: var(--tronco);
+}
+.arvore-caule {
+  stroke: var(--copa);
+  stroke-width: 3;
+  stroke-linecap: round;
+  fill: none;
+}
+.arvore-tronco {
+  stroke: var(--tronco);
+  stroke-width: 7;
+  stroke-linecap: round;
+  fill: none;
+}
+.arvore-folha,
+.arvore-copa {
+  fill: var(--copa);
+}
+.arvore-fruto {
+  fill: #e0533d;
+}
+
+.lista-loja {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.lista-loja li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--fundo-secao);
+}
+
+.linha-recompensa {
+  display: grid;
+  grid-template-columns: 1fr 0.5fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.linha-recompensa > span {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Sem o fundo e o canto arredondado das listas de tarefas. */
+.mapa-semanas,
+.mapa-coluna,
+.lista-loja {
+  background: none;
+  border-radius: 0;
+  overflow: visible;
+}

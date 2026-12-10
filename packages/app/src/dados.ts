@@ -21,12 +21,16 @@ import {
   lerConfigRotina,
   lerConfigSemana,
   lerConfigXp,
+  lerRecompensas,
+  motivoParaNaoResgatar,
   ocorreEm,
   type Proposta,
   pedidosHoje,
+  type Recompensa,
   type Recorrencia,
   type RepositorioIdeias,
   type RepositorioTarefas,
+  type Resgate,
   ROTINA_PADRAO,
   type SemanaFechada,
   somarDias,
@@ -35,13 +39,14 @@ import {
   validarConfigIa,
   validarConfigSemana,
   validarConfigXp,
+  validarRecompensas,
   validarRotina,
   type XpDaConclusao,
 } from '@my-board/core';
 import type { RepositorioConfiguracoes } from './banco/configuracoes.ts';
 import { converterBackup, MIGRACOES } from './banco/migracoes.ts';
 import type { RepositorioSemanas } from './banco/semanas.ts';
-import { CHAVE_XP } from './banco/xp.ts';
+import { CHAVE_XP, type RepositorioXp, type ResumoXp } from './banco/xp.ts';
 import { tarefaDaProposta } from './captura.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
 
@@ -107,6 +112,16 @@ export interface Dados {
   semanasFechadas(): Promise<SemanaFechada[]>;
   /** Grava semanas que terminaram; uma já fechada não muda. */
   fecharSemanas(semanas: readonly SemanaFechada[]): Promise<void>;
+  /** Progresso (#16): XP ganho (o nível), saldo para a loja e o ganho entre dois dias. */
+  resumoXp(de: string, ate: string): Promise<ResumoXp>;
+  /** A loja de recompensas definidas pela pessoa. */
+  recompensas(): Promise<Recompensa[]>;
+  /** Recusa (com a mensagem para a tela) uma lista inválida. */
+  salvarRecompensas(lista: readonly Recompensa[]): Promise<void>;
+  /** Gasta o XP da recompensa (lançamento negativo); recusa se o saldo não cobrir. */
+  resgatar(id: string): Promise<Resgate>;
+  /** Os resgates, do mais novo para o mais antigo. */
+  resgates(): Promise<Resgate[]>;
 }
 
 /** Chaves na tabela `configuracoes`. */
@@ -117,12 +132,18 @@ export const CHAVE_USO_IA = 'ia-uso';
 export const CHAVE_AGENDA = 'agenda';
 export const CHAVE_ROTINA = 'rotina';
 export const CHAVE_SEMANA = 'semana';
+export const CHAVE_RECOMPENSAS = 'recompensas';
 export { CHAVE_XP };
 
 const ESQUEMA_ATUAL = MIGRACOES.length;
 
 function exigirConfigXpValida(config: ConfigXp): void {
   const erro = validarConfigXp(config);
+  if (erro) throw new Error(erro);
+}
+
+function exigirRecompensasValidas(lista: readonly Recompensa[]): void {
+  const erro = validarRecompensas(lista);
   if (erro) throw new Error(erro);
 }
 
@@ -162,13 +183,16 @@ interface Registro {
 /** Um lançamento do livro-razão do XP, como a tabela `xp_lancamentos`. */
 interface Lancamento {
   id: string;
-  tarefa_id: string;
+  /** `null` num resgate. */
+  tarefa_id: string | null;
   ocorrencia: string | null;
   dia: string;
   pontos: number;
   motivo: string;
   regra: string | null;
   registrado_em: string;
+  /** O nome da recompensa, num resgate. */
+  descricao?: string | null;
 }
 
 /** Os exemplos e o que vem sem data: criados há muito tempo, para a regra anti-farm não valer. */
@@ -199,7 +223,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       titulo: r.tarefa.titulo,
       criadaEm: r.criadaEm,
       concluidaEm: instante,
-      jaNoDia: somaXp((l) => l.dia === hoje),
+      jaNoDia: somaXp((l) => l.dia === hoje && l.motivo !== 'resgate'),
     });
     if (xp) {
       livroXp.push({
@@ -243,6 +267,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
   let rotina = ROTINA_PADRAO;
   let semana = lerConfigSemana(undefined);
   let semanas: SemanaFechada[] = [];
+  let recompensas: Recompensa[] = [];
   let contador = 0;
 
   function aberta(id: string): Registro {
@@ -352,7 +377,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
     },
     async saldoXp() {
       const hoje = dia();
-      return { hoje: somaXp((l) => l.dia === hoje), total: somaXp(() => true) };
+      return { hoje: somaXp((l) => l.dia === hoje && l.motivo !== 'resgate'), total: somaXp(() => true) };
     },
     async configSemana() {
       return semana;
@@ -375,6 +400,49 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
     },
     async fecharSemanas(novas) {
       for (const s of novas) if (!semanas.some((x) => x.inicio === s.inicio)) semanas.push(s);
+    },
+    async resumoXp(de, ate) {
+      const ganhou = (l: Lancamento) => l.motivo !== 'resgate';
+      return {
+        ganho: somaXp(ganhou),
+        saldo: somaXp(() => true),
+        periodo: somaXp((l) => ganhou(l) && l.dia >= de && l.dia <= ate),
+      };
+    },
+    async recompensas() {
+      return recompensas;
+    },
+    async salvarRecompensas(lista) {
+      exigirRecompensasValidas(lista);
+      recompensas = lista.map((r) => ({ ...r, nome: r.nome.trim() }));
+    },
+    async resgatar(id) {
+      const r = recompensas.find((x) => x.id === id);
+      if (!r) throw new Error('Essa recompensa não existe mais.');
+      const motivo = motivoParaNaoResgatar(
+        somaXp(() => true),
+        r.custo,
+      );
+      if (motivo) throw new Error(motivo);
+      const lancamento: Lancamento = {
+        id: `xp-${++contador}`,
+        tarefa_id: null,
+        ocorrencia: null,
+        dia: dia(),
+        pontos: -r.custo,
+        motivo: 'resgate',
+        regra: null,
+        registrado_em: agora().toISOString(),
+        descricao: r.nome,
+      };
+      livroXp.push(lancamento);
+      return { id: lancamento.id, dia: lancamento.dia, nome: r.nome, custo: r.custo };
+    },
+    async resgates() {
+      return livroXp
+        .filter((l) => l.motivo === 'resgate')
+        .map((l) => ({ id: l.id, dia: l.dia, nome: l.descricao ?? 'Recompensa', custo: -l.pontos }))
+        .reverse();
     },
     // No navegador, o mesmo formato do banco, para testar o backup de ponta a ponta.
     async exportar() {
@@ -408,6 +476,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       configuracoes.push({ chave: CHAVE_ROTINA, valor: JSON.stringify(rotina), atualizada_em: agora });
       configuracoes.push({ chave: CHAVE_XP, valor: JSON.stringify(configXp), atualizada_em: agora });
       configuracoes.push({ chave: CHAVE_SEMANA, valor: JSON.stringify(semana), atualizada_em: agora });
+      configuracoes.push({ chave: CHAVE_RECOMPENSAS, valor: JSON.stringify(recompensas), atualizada_em: agora });
       return {
         app: 'my-board',
         esquema: ESQUEMA_ATUAL,
@@ -457,13 +526,14 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       }
       const novoLivro: Lancamento[] = (conteudo.tabelas.xp_lancamentos ?? []).map((l) => ({
         id: texto(l.id, 'id'),
-        tarefa_id: texto(l.tarefa_id, 'tarefa_id'),
+        tarefa_id: l.tarefa_id === null || l.tarefa_id === undefined ? null : texto(l.tarefa_id, 'tarefa_id'),
         ocorrencia: typeof l.ocorrencia === 'string' ? l.ocorrencia : null,
         dia: texto(l.dia, 'dia'),
         pontos: Number(l.pontos),
         motivo: texto(l.motivo, 'motivo'),
         regra: typeof l.regra === 'string' ? l.regra : null,
         registrado_em: texto(l.registrado_em, 'registrado_em'),
+        descricao: typeof l.descricao === 'string' ? l.descricao : null,
       }));
       const novasSemanas: SemanaFechada[] = (conteudo.tabelas.semanas ?? []).map((l) => ({
         inicio: texto(l.inicio, 'inicio'),
@@ -491,6 +561,7 @@ export function dadosEmMemoria(dia: () => string, iniciais: readonly Tarefa[] = 
       livroXp = novoLivro;
       semana = lerConfigSemana(config.get(CHAVE_SEMANA));
       semanas = novasSemanas;
+      recompensas = lerRecompensas(config.get(CHAVE_RECOMPENSAS));
     },
     async removerIdeia(id) {
       const i = listaIdeias.findIndex((x) => x.id === id);
@@ -564,8 +635,8 @@ export function dadosDoRepositorio(
     configuracoes: RepositorioConfiguracoes;
     /** Exportar e restaurar o banco inteiro (banco/backup.ts). */
     backup: { exportar(): Promise<ConteudoBackup>; restaurar(conteudo: ConteudoBackup): Promise<void> };
-    /** O saldo do livro-razão do XP (banco/xp.ts). */
-    xp: { saldo(dia: string): Promise<{ hoje: number; total: number }> };
+    /** O livro-razão do XP: saldo, resumo e resgates (banco/xp.ts). */
+    xp: RepositorioXp;
     /** Conclusões por período e semanas fechadas (banco/semanas.ts). */
     semanas: RepositorioSemanas;
   },
@@ -647,5 +718,20 @@ export function dadosDoRepositorio(
     conclusoesEntre: (de, ate) => semanas.conclusoesEntre(de, ate),
     semanasFechadas: () => semanas.fechadas(),
     fecharSemanas: (lista) => semanas.fechar(lista),
+    resumoXp: (de, ate) => xp.resumo(de, ate),
+    recompensas: async () => lerRecompensas(await configuracoes.ler(CHAVE_RECOMPENSAS)),
+    async salvarRecompensas(lista) {
+      exigirRecompensasValidas(lista);
+      await configuracoes.gravar(
+        CHAVE_RECOMPENSAS,
+        lista.map((r) => ({ ...r, nome: r.nome.trim() })),
+      );
+    },
+    async resgatar(id) {
+      const r = lerRecompensas(await configuracoes.ler(CHAVE_RECOMPENSAS)).find((x) => x.id === id);
+      if (!r) throw new Error('Essa recompensa não existe mais.');
+      return xp.resgatar(r);
+    },
+    resgates: () => xp.resgates(),
   };
 }
