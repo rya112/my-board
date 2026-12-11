@@ -140,3 +140,26 @@ describe('parcelaDoTexto', () => {
     expect(parcelaDoTexto('PARC 11/10')).toBeUndefined();
   });
 });
+
+describe('entradas hostis (ReDoS)', () => {
+  it('tag sem fechamento e declaração XML repetida terminam rápido', () => {
+    const t0 = performance.now();
+    // Pode recusar o arquivo (ErroOfx); o que importa é o tempo.
+    const ler = (texto: string) => {
+      try {
+        lerOfx(new TextEncoder().encode(texto));
+      } catch (erro) {
+        if (!(erro instanceof ErroOfx)) throw erro;
+      }
+    };
+    ler(`<OFX><${'.'.repeat(100_000)}`);
+    ler(`<OFX>${'<a'.repeat(50_000)}`);
+    decodificarOfx(new TextEncoder().encode('<?xml'.repeat(20_000)));
+    expect(performance.now() - t0).toBeLessThan(1000);
+  });
+
+  it('atributos na tag continuam aceitos', () => {
+    const texto = decodificarOfx(new TextEncoder().encode('<?xml version="1.0" encoding="UTF-8"?><OFX>'));
+    expect(texto).toContain('<OFX>');
+  });
+});

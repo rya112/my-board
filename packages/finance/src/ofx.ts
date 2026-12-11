@@ -19,10 +19,18 @@ interface No {
   filhos: No[];
 }
 
+/** A declaração `<?xml ... ?>`, achada sem regex para não haver retrocesso quadrático. */
+function declaracaoXml(texto: string): string | undefined {
+  const inicio = texto.toLowerCase().indexOf('<?xml');
+  if (inicio === -1) return undefined;
+  const fim = texto.indexOf('>', inicio);
+  return fim === -1 ? undefined : texto.slice(inicio, fim);
+}
+
 /** Descobre a codificação pelo cabeçalho. Sem pista, tenta UTF-8 e cai para Windows-1252. */
 export function decodificarOfx(bytes: Uint8Array): string {
   const cabeca = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
-  const xml = cabeca.match(/<\?xml[^>]*encoding=["']([^"']+)["']/i)?.[1];
+  const xml = declaracaoXml(cabeca)?.match(/encoding=["']([^"']+)["']/i)?.[1];
   const charset = cabeca.match(/^CHARSET:\s*(\S+)/im)?.[1];
   const encoding = cabeca.match(/^ENCODING:\s*(\S+)/im)?.[1];
 
@@ -65,7 +73,8 @@ function arvore(texto: string): No {
   const raiz: No = { nome: 'RAIZ', filhos: [] };
   const pilha: No[] = [raiz];
   let ultimaFolha: No | undefined;
-  const tag = /<(\/?)([A-Za-z0-9_.]+)[^>]*>([^<]*)/g;
+  // Os atributos começam por um caractere que não cabe no nome e param no próximo `<`: sem retrocesso quadrático.
+  const tag = /<(\/?)([A-Za-z0-9_.]+)(?:[^A-Za-z0-9_.<>][^<>]*)?>([^<]*)/g;
 
   for (const m of texto.slice(inicio).matchAll(tag)) {
     const fechando = m[1] === '/';

@@ -60,8 +60,15 @@ export function limparDescricao(bruta: string): string {
       break;
     }
   }
-  texto = texto.replace(/[\s\-:;,.*]+$/, '').trim();
+  texto = semPontuacaoNoFim(texto).trim();
   return texto === '' ? original : texto;
+}
+
+/** Tira espaços e pontuação do fim, num laço (a regex equivalente retrocede de forma quadrática). */
+function semPontuacaoNoFim(texto: string): string {
+  let fim = texto.length;
+  while (fim > 0 && /[\s\-:;,.*]/.test(texto.charAt(fim - 1))) fim--;
+  return texto.slice(0, fim);
 }
 
 /** Categorias do C6 (coluna "Categoria" da fatura) para as do app. Só as correspondências seguras. */

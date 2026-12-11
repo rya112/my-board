@@ -83,3 +83,12 @@ describe('regras', () => {
     for (const nome of Object.values(CATEGORIAS_DO_BANCO)) expect(MIGRACOES[0]).toContain(`'${nome}'`);
   });
 });
+
+describe('limparDescricao com entrada hostil (ReDoS)', () => {
+  it('muitos espaços no meio terminam rápido e o fim continua limpo', () => {
+    const t0 = performance.now();
+    limparDescricao(`A${'\t'.repeat(100_000)}B`);
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(limparDescricao('PADARIA DO ZE - ;.*')).toBe('PADARIA DO ZE');
+  });
+});
