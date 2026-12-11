@@ -21,6 +21,7 @@ Não existe "modo avançado" com servidor: o código do servidor e do bot sai do
 | Agenda | Calendário do aparelho (as contas que o celular já sincroniza), só leitura e sem OAuth ([agenda](agenda.md)) |
 | Rotina | Blocos que se repetem, num calendário "Rotina" local que o app cria e é o único em que escreve ([rotina](rotina.md)) |
 | Backup | Arquivo criptografado com senha, guardado onde a pessoa quiser ([backup](backup.md)) |
+| Subprojetos | Finanças e viagens dentro do app, cada um com o próprio banco, ligados só por quem usa ([subprojetos](subprojetos.md)) |
 | Distribuição | APK assinado no GitHub Releases, com checksum e certificado para conferir ([versões](release.md)); F-Droid e Play Store depois |
 | Vários aparelhos e família | Depois: sincronização com criptografia de ponta a ponta |
 

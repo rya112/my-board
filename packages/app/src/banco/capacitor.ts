@@ -7,7 +7,7 @@
  */
 import { CapacitorSQLite, SQLiteConnection, type SQLiteDBConnection } from '@capacitor-community/sqlite';
 import { type Banco, type Conexao, criarBanco, type Valor } from './banco.ts';
-import { migrar } from './migracoes.ts';
+import { MIGRACOES, migrar } from './migracoes.ts';
 
 export const NOME_BANCO = 'myboard';
 
@@ -37,19 +37,22 @@ function conexaoCapacitor(db: SQLiteDBConnection): Conexao {
   };
 }
 
-/** Abre (ou reaproveita, se a WebView recarregou) a conexão e aplica as migrações. */
-export async function abrirBancoDoAparelho(): Promise<Banco> {
+/**
+ * Abre (ou reaproveita, se a WebView recarregou) a conexão e aplica as migrações. Cada
+ * subprojeto (#18) tem o próprio arquivo, `myboard-<id>`, com as migrações dele.
+ */
+export async function abrirBancoDoAparelho(nome: string = NOME_BANCO, migracoes: readonly string[] = MIGRACOES): Promise<Banco> {
   const sqlite = new SQLiteConnection(CapacitorSQLite);
   const consistente = (await sqlite.checkConnectionsConsistency()).result;
-  const existe = (await sqlite.isConnection(NOME_BANCO, false)).result;
+  const existe = (await sqlite.isConnection(nome, false)).result;
   const db =
     consistente && existe
-      ? await sqlite.retrieveConnection(NOME_BANCO, false)
-      : await sqlite.createConnection(NOME_BANCO, false, 'no-encryption', 1, false);
+      ? await sqlite.retrieveConnection(nome, false)
+      : await sqlite.createConnection(nome, false, 'no-encryption', 1, false);
   if (!(await db.isDBOpen()).result) await db.open();
 
   const banco = criarBanco(conexaoCapacitor(db));
   await banco.script('pragma foreign_keys = on');
-  await migrar(banco);
+  await migrar(banco, migracoes);
   return banco;
 }

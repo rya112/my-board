@@ -14,9 +14,11 @@ import {
   SecaoAgenda,
   SecaoRecorrentes,
 } from './componentes.tsx';
+import { DoSubprojetos } from './DoSubprojetos.tsx';
 import type { Dados } from './dados.ts';
 import { adiarLocal, concluirLocal, editarLocal, removerLocal, separar, vazio } from './estado.ts';
 import { type Ia, interpretarCaptura, semIa } from './ia.ts';
+import type { Subprojetos } from './subprojetos.ts';
 import type { Hoje, Tarefa } from './tipos.ts';
 
 /** Página das versões publicadas: o app não consulta nada, quem abre é o navegador. */
@@ -54,6 +56,7 @@ export function App({
   compartilhadoUsado,
   notificacao,
   agendaDoDia,
+  subprojetos,
 }: {
   dados: Dados;
   /** A IA da captura (#41); sem ela, só as regras do aparelho. */
@@ -63,6 +66,8 @@ export function App({
   notificacao?: DaNotificacao | null;
   /** A agenda do aparelho (#11) num dia; sem ela, a tela não mostra eventos. */
   agendaDoDia?: (dia: string) => Promise<AgendaDeHoje>;
+  /** Os subprojetos (#18): cards e sugestões dos ligados. */
+  subprojetos?: Subprojetos;
 }) {
   const [hoje, setHoje] = useState<Hoje | null>(null);
   const [backup, setBackup] = useState<ConfigBackup | null>(null);
@@ -245,6 +250,16 @@ export function App({
         hoje.abertas.length === 0 && hoje.feitas.length === 0 && <p class="vazio">Nada vence hoje. ✨</p>
       )}
       <SecaoAgenda agenda={agenda} />
+      {subprojetos && (
+        <DoSubprojetos
+          subprojetos={subprojetos}
+          dia={hoje.dia}
+          criada={(texto) => {
+            oferecerDesfazer(texto);
+            void carregar();
+          }}
+        />
+      )}
       <Secao titulo="Atrasadas" tarefas={atrasadas} dia={hoje.dia} acoes={acoes} />
       <Secao titulo="Hoje" tarefas={deHoje} dia={hoje.dia} acoes={acoes} />
       <Feitas tarefas={hoje.feitas} />
@@ -254,7 +269,13 @@ export function App({
       <p class="rodape">
         <a href="#avisos">🔔 Avisos</a> · <a href="#backup">💾 Backup</a> · <a href="#ia">✨ IA</a> · <a href="#agenda">📅 Agenda</a> ·{' '}
         <a href="#rotina">🔁 Rotina</a> · <a href="#xp">⭐ XP</a> · <a href="#semana">🏁 Semana</a> · <a href="#missoes">🎯 Missões</a> ·{' '}
-        <a href="#progresso">📈 Progresso</a> · <a href="#diagnostico">Diagnóstico</a> · <Versao />
+        <a href="#progresso">📈 Progresso</a> ·{' '}
+        {subprojetos && subprojetos.disponiveis.length > 0 && (
+          <>
+            <a href="#subprojetos">🧩 Subprojetos</a> ·{' '}
+          </>
+        )}
+        <a href="#diagnostico">Diagnóstico</a> · <Versao />
       </p>
       {lote && confirmarLote ? (
         <BarraConfirmar

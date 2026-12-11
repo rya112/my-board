@@ -120,28 +120,32 @@ export const MIGRACOES: readonly string[] = [
  * Backups de versões anteriores do banco, convertidos para a atual. Cada passo leva da versão
  * N para a N+1; uma versão sem passo aqui não se converte.
  */
-const CONVERSOES: Readonly<Record<number, (tabelas: Readonly<Record<string, readonly unknown[]>>) => Record<string, readonly unknown[]>>> =
-  {
-    // 1 → 2: o livro do XP começa vazio (as conclusões antigas não rendem XP retroativo).
-    1: (tabelas) => ({ ...tabelas, xp_lancamentos: [] }),
-    // 2 → 3: nenhuma semana fechada; a contagem começa quando a semana for ligada.
-    2: (tabelas) => ({ ...tabelas, semanas: [] }),
-    // 3 → 4: a coluna nova (descricao) fica vazia nos lançamentos antigos.
-    3: (tabelas) => tabelas,
-    // 4 → 5: nenhuma missão marcada (a coluna missao_id fica vazia nos lançamentos antigos).
-    4: (tabelas) => tabelas,
-  };
+export type Conversoes = Readonly<
+  Record<number, (tabelas: Readonly<Record<string, readonly unknown[]>>) => Record<string, readonly unknown[]>>
+>;
+
+const CONVERSOES: Conversoes = {
+  // 1 → 2: o livro do XP começa vazio (as conclusões antigas não rendem XP retroativo).
+  1: (tabelas) => ({ ...tabelas, xp_lancamentos: [] }),
+  // 2 → 3: nenhuma semana fechada; a contagem começa quando a semana for ligada.
+  2: (tabelas) => ({ ...tabelas, semanas: [] }),
+  // 3 → 4: a coluna nova (descricao) fica vazia nos lançamentos antigos.
+  3: (tabelas) => tabelas,
+  // 4 → 5: nenhuma missão marcada (a coluna missao_id fica vazia nos lançamentos antigos).
+  4: (tabelas) => tabelas,
+};
 
 /** O backup no formato da versão `para`, ou o motivo de não dar. */
 export function converterBackup<T extends { esquema: number; tabelas: Readonly<Record<string, readonly unknown[]>> }>(
   conteudo: T,
   para: number,
+  conversoes: Conversoes = CONVERSOES,
 ): T {
   if (conteudo.esquema > para)
     throw new Error('Este backup foi feito por uma versão mais nova do My Board. Atualize o app para restaurar.');
   let atual = conteudo;
   for (let v = conteudo.esquema; v < para; v++) {
-    const passo = CONVERSOES[v];
+    const passo = conversoes[v];
     if (!passo) throw new Error(`Este backup usa o banco na versão ${conteudo.esquema}, que este app não sabe converter.`);
     atual = { ...atual, esquema: v + 1, tabelas: passo(atual.tabelas) };
   }

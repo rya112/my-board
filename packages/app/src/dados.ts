@@ -72,8 +72,11 @@ export interface Dados {
   remover(id: string): Promise<void>;
   /** Desfaz uma conclusão ou remoção. */
   reabrir(id: string): Promise<void>;
-  /** Grava uma proposta da captura já confirmada: vira tarefa ou ideia. */
-  confirmar(proposta: Proposta): Promise<void>;
+  /**
+   * Grava uma proposta já confirmada: vira tarefa ou ideia. `origem` marca de onde veio a
+   * tarefa (padrão: 'captura'; uma sugestão de subprojeto, o id dele, como 'finance').
+   */
+  confirmar(proposta: Proposta, origem?: string): Promise<void>;
   /** As mais recentes primeiro. */
   ideias(): Promise<Ideia[]>;
   removerIdeia(id: string): Promise<void>;
@@ -743,9 +746,9 @@ export function dadosDoRepositorio(
     editar: (id, mudancas) => exigir(repo.editar(id, mudancas), id),
     remover: (id) => exigir(repo.remover(id), id),
     reabrir: (id) => exigir(repo.reabrir(id), id),
-    async confirmar(proposta) {
+    async confirmar(proposta, origem) {
       if (proposta.tipo === 'ideia') await ideias.criar(proposta.titulo, 'captura');
-      else await repo.criar(tarefaDaProposta(proposta));
+      else await repo.criar({ ...tarefaDaProposta(proposta), ...(origem ? { origem } : {}) });
     },
     ideias: () => ideias.listar(),
     async removerIdeia(id) {

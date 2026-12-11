@@ -946,3 +946,51 @@ fieldset.tipo label {
 .missao.feita {
   border-color: var(--destaque);
 }
+
+/* Subprojetos na tela Hoje (#18): cards e sugestões. */
+.cards-subprojetos {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.card-subprojeto {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--fundo-secao);
+}
+
+.card-subprojeto h2 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--texto);
+}
+
+.cards-subprojetos .card-subprojeto p {
+  margin: 0;
+}
+
+.tarefa.sugestao {
+  flex-wrap: wrap;
+  padding: 8px 12px;
+}
+
+.sugestao .titulo {
+  min-height: 0;
+  padding: 4px 0;
+}
+
+.sugestao .de-onde {
+  display: block;
+}
+
+.botoes-sugestao {
+  display: flex;
+  gap: 8px;
+}
+
+.sugestao button.secundario {
+  background: var(--fundo);
+}
