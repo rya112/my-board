@@ -8,8 +8,8 @@ A migração sai em partes:
 
 | Parte | O que traz | Estado |
 | --- | --- | --- |
-| 1 | Leitura de OFX e do CSV da fatura do C6, importação sem duplicar, categorias e regras, revisão, possíveis duplicados | Este PR |
-| 2 | Metas, assinaturas, resumo do mês e ajustes (categorias, regras e contas) | A seguir |
+| 1 | Leitura de OFX e do CSV da fatura do C6, importação sem duplicar, categorias e regras, revisão, possíveis duplicados | Feito (#62) |
+| 2 | Metas, assinaturas, resumo do mês, ajustes (categorias, regras e contas) e detalhe do lançamento | Este PR |
 | 3 | A aba Finanças no app, os cards e as sugestões na tela Hoje, e o liga/desliga | A seguir |
 | 4 | Trazer os dados do Jatobá atual e conferir os totais de agosto a outubro | A seguir |
 
@@ -26,6 +26,14 @@ Até a parte 3, o finance não aparece no app: o pacote existe, mas não está r
 
   Um estorno sem regra herda a categoria da compra que ele devolve, se ela for da mesma conta, com o mesmo valor e de até 60 dias antes. Na revisão, a pessoa confirma ou corrige. Com "usar sempre", a correção vira regra para os parecidos. Categoria escolhida à mão nunca é sobrescrita.
 - **Possíveis duplicados:** quando o banco muda o texto de um lançamento entre duas exportações, a cópia entra como suspeita: mesma conta, data e valor, outro texto. Ela fica fora da revisão até a pessoa decidir se é o mesmo lançamento ou se são dois.
+- **Resumo do mês:** receitas, despesas e saldo do mês de competência, por categoria, com a média dos até 3 meses anteriores. Estornos descontam da categoria. Movimentações (fatura, transferências, aportes) não contam como gasto e aparecem à parte, com o que saiu e o que entrou. A cobertura mostra quais contas têm lançamentos no mês, para notar um extrato que faltou importar.
+- **Metas:** valor alvo e prazo opcional. O guardado é a soma do que a pessoa registra à mão e dos aportes e resgates do extrato ligados à meta, cada um a uma meta só. Com prazo, mostra quanto guardar por mês e se o ritmo dos últimos 3 meses basta. Sem prazo, mostra em quantos meses chega.
+- **Assinaturas:** detectadas sozinhas. São gastos no mesmo estabelecimento, na mesma conta, com valor parecido e por volta de uma vez por mês. Parcelas e movimentações ficam de fora. Mostra reajuste, próxima cobrança e as que pararam. "Não é assinatura" tira da lista, e dá para desfazer. "Parou" e "atrasada" contam a partir do último dia importado de cada conta, não de hoje.
+- **Ajustes:**
+  - Criar, renomear e apagar categorias. Ao apagar, dá para mover os lançamentos e as regras para outra. O nome antigo fica como apelido, para a categoria do C6 continuar caindo nela.
+  - Criar, editar e apagar regras, aplicadas na hora.
+  - Renomear contas.
+- **Um lançamento:** todos os detalhes, inclusive de que arquivo veio e a que meta está ligado. "Voltar para revisão" desfaz a escolha e restaura a sugestão automática.
 - **Só fictícios no repositório:** os extratos de teste em `packages/finance/test/fixtures` são inventados. O `.gitignore` barra `.ofx` e `.csv` em qualquer outro lugar.
 
 ## O que ficou no Jatobá
