@@ -19,6 +19,7 @@ import {
 import { useEffect, useState } from 'preact/hooks';
 import type { Banco } from '../banco/banco.ts';
 import { GRUPOS, plural, Retorno, SeletorDeCategoria, useAcao } from './comum.tsx';
+import { TrazerDoJatoba } from './Jatoba.tsx';
 
 type Acao = ReturnType<typeof useAcao>;
 
@@ -435,6 +436,7 @@ export function Ajustes({ banco }: { banco: Banco }) {
       <Categorias banco={banco} uso={dados.uso} todas={dados.categorias} acao={acao} />
       <Regras banco={banco} regras={dados.regras} categorias={dados.categorias} acao={acao} />
       <Contas banco={banco} contas={dados.contas} acao={acao} />
+      <TrazerDoJatoba banco={banco} recarregar={carregar} />
     </>
   );
 }

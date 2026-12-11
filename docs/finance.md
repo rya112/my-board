@@ -11,8 +11,8 @@ A migração sai em partes:
 | 1 | Leitura de OFX e do CSV da fatura do C6, importação sem duplicar, categorias e regras, revisão, possíveis duplicados | Feito (#62) |
 | 2 | Metas, assinaturas, resumo do mês, ajustes (categorias, regras e contas) e detalhe do lançamento | Feito (#63) |
 | 3a | Finanças no app: liga/desliga, aba com importação, Revisar (com duplicados) e Lançamentos, cards e sugestões na tela Hoje | Feito (#64) |
-| 3b | Na aba: resumo do mês, metas, assinaturas, ajustes e detalhe do lançamento | Este PR |
-| 4 | Trazer os dados do Jatobá atual e conferir os totais de agosto a outubro | A seguir |
+| 3b | Na aba: resumo do mês, metas, assinaturas, ajustes e detalhe do lançamento | Feito (#65) |
+| 4 | Trazer os dados do Jatobá atual e conferir os totais de agosto a outubro | Este PR |
 
 ## No app
 
@@ -76,6 +76,57 @@ Em 🧩 Subprojetos, a saúde mostra a data do último extrato importado e pede 
   - Renomear contas.
 - **Um lançamento:** todos os detalhes, inclusive de que arquivo veio e a que meta está ligado. "Voltar para revisão" desfaz a escolha e restaura a sugestão automática.
 - **Só fictícios no repositório:** os extratos de teste em `packages/finance/test/fixtures` são inventados. O `.gitignore` barra `.ofx` e `.csv` em qualquer outro lugar.
+
+## Trazer os dados do Jatobá
+
+O Jatobá exporta tudo num arquivo. No app, **Finanças → Ajustes → Trazer do Jatobá** troca o que está em Finanças pelo conteúdo do arquivo e confere os totais.
+
+### 1. Exportar, no computador do Jatobá
+
+Copie [`packages/finance/scripts/exportar-jatoba.sql`](../packages/finance/scripts/exportar-jatoba.sql) para a pasta do Jatobá. Ali, com o Jatobá rodando, execute:
+
+```sh
+docker compose cp exportar-jatoba.sql postgres:/tmp/exportar-jatoba.sql
+docker compose exec postgres psql -U jatoba -d jatoba -X -A -t -q -v ON_ERROR_STOP=1 -f /tmp/exportar-jatoba.sql -o /tmp/jatoba-para-my-board.json
+docker compose cp postgres:/tmp/jatoba-para-my-board.json .
+docker compose exec postgres rm /tmp/exportar-jatoba.sql /tmp/jatoba-para-my-board.json
+```
+
+O script só lê o banco e entra pelo `psql` do próprio contêiner, sem pedir senha. Os comandos funcionam no PowerShell, no Git Bash e no servidor.
+
+O arquivo `jatoba-para-my-board.json` traz:
+
+- as contas, as importações, as categorias, as regras, os lançamentos, as metas e as assinaturas ignoradas, já com os nomes do My Board;
+- os totais de cada mês e moeda, calculados no Postgres com a mesma regra do resumo do mês do Jatobá.
+
+Ficam de fora as sessões, o estado do login e as sugestões guardadas da IA. As categorias que a IA já deu continuam nos lançamentos.
+
+### 2. Levar o arquivo ao celular
+
+O arquivo tem todos os seus dados financeiros. Passe pelo cabo USB, não por nuvem nem por mensagem. Depois de trazer, apague as cópias do computador e do celular. O `.gitignore` barra `jatoba-para-my-board*.json` no repositório.
+
+### 3. Trazer e conferir
+
+Em **Ajustes → Trazer do Jatobá**, escolha o arquivo. Se Finanças já tiver dados, o app pede confirmação antes de trocar.
+
+Tudo roda numa transação só. Depois de gravar, o app refaz o resumo de cada mês no aparelho e compara receitas, despesas e número de lançamentos com os totais do Jatobá. Um mês que só existe de um lado também conta como diferença.
+
+- **Se todos batem:** a tela lista os meses com ✓.
+- **Se algum não bate:** nada é gravado, e a tela mostra os dois totais do mês diferente.
+
+Para os meses de agosto a outubro, compare também com a página Mês do Jatobá antes de desligá-lo.
+
+Os extratos importados depois caem nas mesmas contas e não duplicam lançamentos. O hash da conta e a impressão digital seguem a mesma regra do Jatobá.
+
+### Como isso foi testado
+
+A exportação de exemplo em `packages/finance/test/fixtures/jatoba-exportacao.json` saiu do código do próprio Jatobá. As migrações, a importação dos extratos fictícios, as metas e os ajustes rodaram num Postgres em memória (PGlite), e depois o `exportar-jatoba.sql` exportou o resultado. Ali, a conferência de cada mês bateu com o `monthSummary` do Jatobá.
+
+O exemplo serve de base para:
+
+- os testes do finance;
+- o teste no navegador;
+- a fumaça no emulador, que traz o arquivo no SQLite do Android.
 
 ## O que ficou no Jatobá
 

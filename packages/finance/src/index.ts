@@ -74,6 +74,19 @@ export {
   type ResumoDoExtrato,
   sha256,
 } from './importacao.ts';
+export {
+  contarDadosDoFinance,
+  ErroConferencia,
+  ErroJatoba,
+  type ExportacaoDoJatoba,
+  FORMATO_JATOBA,
+  lerExportacaoDoJatoba,
+  MAX_BYTES_JATOBA,
+  type MesConferido,
+  type ResultadoDoJatoba,
+  type TotaisDoMes,
+  trazerDoJatoba,
+} from './jatoba.ts';
 export { type DetalheDoLancamento, lerLancamento, reabrirRevisao } from './lancamento.ts';
 export { lerMes, listarMeses, type ResumoDoMes, resumoDoMes, somarMeses, type TotalDaCategoria } from './mes.ts';
 export {

@@ -5,6 +5,7 @@ import {
   ErroCsv,
   ErroDuplicado,
   ErroImportacao,
+  ErroJatoba,
   ErroMeta,
   ErroOfx,
   formatarDinheiro,
@@ -28,7 +29,7 @@ export const dinheiro = (centavos: number, moeda = 'BRL') => formatarDinheiro(ce
 
 /** Mensagem para a tela: as do finance são escritas para a pessoa; o resto vira uma genérica. */
 export function mensagemDe(e: unknown, generica: string): string {
-  const doFinance = [ErroImportacao, ErroOfx, ErroCsv, ErroCategoria, ErroDuplicado, ErroMeta];
+  const doFinance = [ErroImportacao, ErroOfx, ErroCsv, ErroCategoria, ErroDuplicado, ErroMeta, ErroJatoba];
   return doFinance.some((c) => e instanceof c) && e instanceof Error ? e.message : generica;
 }
 
