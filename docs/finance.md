@@ -10,8 +10,8 @@ A migração sai em partes:
 | --- | --- | --- |
 | 1 | Leitura de OFX e do CSV da fatura do C6, importação sem duplicar, categorias e regras, revisão, possíveis duplicados | Feito (#62) |
 | 2 | Metas, assinaturas, resumo do mês, ajustes (categorias, regras e contas) e detalhe do lançamento | Feito (#63) |
-| 3a | Finanças no app: liga/desliga, aba com importação, Revisar (com duplicados) e Lançamentos, cards e sugestões na tela Hoje | Este PR |
-| 3b | Na aba: resumo do mês, metas, assinaturas, ajustes e detalhe do lançamento | A seguir |
+| 3a | Finanças no app: liga/desliga, aba com importação, Revisar (com duplicados) e Lançamentos, cards e sugestões na tela Hoje | Feito (#64) |
+| 3b | Na aba: resumo do mês, metas, assinaturas, ajustes e detalhe do lançamento | Este PR |
 | 4 | Trazer os dados do Jatobá atual e conferir os totais de agosto a outubro | A seguir |
 
 ## No app
@@ -26,7 +26,24 @@ Ligue em **🧩 Subprojetos → Ligar Finanças** e toque em **Abrir Finanças**
   - "Salvar os N com categoria" grava a página inteira.
 
   Uma sugestão aceita como veio continua marcada com a origem dela. Uma categoria trocada ou uma regra nova ficam como escolha à mão.
-- **Lançamentos:** filtro por mês de competência e por categoria (inclusive "sem categoria"), 50 de cada vez.
+- **Lançamentos:** filtro por mês de competência e por categoria (inclusive "sem categoria"), 50 de cada vez. Tocar num lançamento abre o detalhe.
+- **Um lançamento:** o que se sabe dele: data, mês, conta, parcela, valor em moeda estrangeira, categoria do banco, texto original, arquivo e meta. Ali dá para trocar a categoria (com "Usar sempre") e, se já foi revisado, "Voltar para revisão".
+- **Mês:**
+  - receitas, despesas e saldo do mês escolhido;
+  - despesas e receitas por categoria, comparadas à média dos meses anteriores;
+  - o que está sem categoria;
+  - as movimentações, com o que saiu e o que entrou.
+
+  Tocar numa categoria abre os lançamentos dela naquele mês. Um aviso lista as contas sem nenhum lançamento no mês, que pode ser um extrato que faltou importar.
+- **Metas:**
+  - criar meta com nome, valor, prazo opcional (mês e ano) e quanto já está guardado;
+  - em cada meta: barra de progresso, a situação (no ritmo, abaixo, sem prazo, atingida), registrar "Guardei" ou "Retirei", o histórico, editar, arquivar e apagar;
+  - "Aportes e resgates sem meta" lista os do extrato, para ligar a uma meta.
+- **Assinaturas:** as ativas, com o total por mês, a próxima cobrança, os reajustes e as atrasadas, e também as que pararam. "Não é assinatura" tira da lista e pode ser desfeito.
+- **Ajustes:**
+  - categorias por grupo: criar, renomear, mudar o tipo e apagar, movendo os lançamentos para outra ou devolvendo para a revisão;
+  - regras: as suas primeiro, cada uma com quantos lançamentos classifica; criar, editar e apagar;
+  - os nomes das contas e cartões.
 
 **Na tela Hoje**, com o finance ligado, aparecem até três cards:
 - o que falta revisar;
