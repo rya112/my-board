@@ -38,17 +38,32 @@ function conexaoCapacitor(db: SQLiteDBConnection): Conexao {
 }
 
 /**
+ * Uma conexão do plugin para a página inteira. A conferência de consistência fecha, no lado
+ * nativo, toda conexão que este objeto não conhece: feita a cada abertura, com um objeto novo,
+ * abrir o banco de um subprojeto fechava o banco principal. Por isso o objeto é um só e a
+ * conferência roda uma vez, na primeira abertura (o caso dela é a WebView que recarregou e
+ * deixou conexões da página anterior).
+ */
+let plugin: { sqlite: SQLiteConnection; consistente: Promise<boolean> } | null = null;
+
+function doPlugin() {
+  if (!plugin) {
+    const sqlite = new SQLiteConnection(CapacitorSQLite);
+    plugin = { sqlite, consistente: sqlite.checkConnectionsConsistency().then((r) => r.result ?? false) };
+  }
+  return plugin;
+}
+
+/**
  * Abre (ou reaproveita, se a WebView recarregou) a conexão e aplica as migrações. Cada
  * subprojeto (#18) tem o próprio arquivo, `myboard-<id>`, com as migrações dele.
  */
 export async function abrirBancoDoAparelho(nome: string = NOME_BANCO, migracoes: readonly string[] = MIGRACOES): Promise<Banco> {
-  const sqlite = new SQLiteConnection(CapacitorSQLite);
-  const consistente = (await sqlite.checkConnectionsConsistency()).result;
+  const { sqlite, consistente } = doPlugin();
+  // Depois da conferência, o lado nativo e este objeto conhecem as mesmas conexões.
+  await consistente;
   const existe = (await sqlite.isConnection(nome, false)).result;
-  const db =
-    consistente && existe
-      ? await sqlite.retrieveConnection(nome, false)
-      : await sqlite.createConnection(nome, false, 'no-encryption', 1, false);
+  const db = existe ? await sqlite.retrieveConnection(nome, false) : await sqlite.createConnection(nome, false, 'no-encryption', 1, false);
   if (!(await db.isDBOpen()).result) await db.open();
 
   const banco = criarBanco(conexaoCapacitor(db));

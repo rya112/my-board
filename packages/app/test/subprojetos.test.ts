@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import type { ConteudoBackup, ModuloSubprojeto, TarefaSugerida } from '@my-board/core';
+import { importarArquivo, MODULO_FINANCE, TABELAS_FINANCE } from '@my-board/finance';
 import { describe, expect, it } from 'vitest';
 import { exportarComSubprojetos, restaurarComSubprojetos } from '../src/banco/backup.ts';
 import type { Banco } from '../src/banco/banco.ts';
@@ -241,5 +243,50 @@ describe('backup com subprojetos', () => {
     const futuro: ConteudoBackup = { ...backup, subprojetos: { finance: { esquema: 9, tabelas: {} } } };
     const destino = await comFinancas();
     await expect(destino.dados.restaurar(futuro)).rejects.toThrow('versão mais nova');
+  });
+});
+
+describe('backup com o finance de verdade', () => {
+  async function comFinance() {
+    const a = await montar([MODULO_FINANCE]);
+    await a.subprojetos.ligar('finance', true);
+    const fin = (await a.subprojetos.banco('finance')) as Banco;
+    await importarArquivo(
+      fin,
+      'conta.ofx',
+      new Uint8Array(readFileSync(new URL('../../finance/test/fixtures/banco-exemplo-corrente.ofx', import.meta.url))),
+    );
+    // Um lançamento que aponta para um que vem depois dele na tabela (como um estorno importado antes da compra).
+    await fin.executar(
+      'update lancamentos set estorno_de = (select max(id) from lancamentos) where id = (select min(id) from lancamentos)',
+    );
+    return { ...a, fin };
+  }
+
+  it('volta igual, mesmo com referência para uma linha que vem depois', async () => {
+    const origem = await comFinance();
+    const backup = await origem.dados.exportar();
+    expect(Object.keys(backup.subprojetos?.finance?.tabelas ?? {})).toEqual([...TABELAS_FINANCE]);
+
+    const destino = await montar([MODULO_FINANCE]);
+    await destino.dados.restaurar(backup);
+    const fin = await destino.subprojetos.banco('finance');
+    const [n] = await fin.consultar<{ n: number }>('select count(*) as n from lancamentos where estorno_de is not null');
+    expect(n?.n).toBe(1);
+    expect((await destino.subprojetos.doHoje(DIA)).cards.map((c) => c.card.id)).toEqual(['revisar', 'mes']);
+  });
+
+  it('uma referência quebrada ainda recusa o backup inteiro', async () => {
+    const origem = await comFinance();
+    const backup = await origem.dados.exportar();
+    const bloco = backup.subprojetos?.finance;
+    if (!bloco) throw new Error('sem bloco');
+    const lancamentos = (bloco.tabelas.lancamentos ?? []).map((l, i) => (i === 0 ? { ...l, estorno_de: 9999 } : l));
+    const quebrado: ConteudoBackup = { ...backup, subprojetos: { finance: { ...bloco, tabelas: { ...bloco.tabelas, lancamentos } } } };
+
+    const destino = await montar([MODULO_FINANCE]);
+    await destino.dados.criar({ titulo: 'Fica', prazo: DIA });
+    await expect(destino.dados.restaurar(quebrado)).rejects.toThrow(/FOREIGN KEY/i);
+    expect((await destino.dados.hoje()).abertas.map((t) => t.titulo)).toEqual(['Fica']);
   });
 });

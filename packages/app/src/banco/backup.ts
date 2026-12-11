@@ -55,6 +55,10 @@ export async function restaurarTabelas(
   );
   for (const g of gatilhos) await tx.script(`drop trigger "${g.name.replaceAll('"', '""')}"`);
 
+  // Chaves estrangeiras conferidas só no COMMIT: uma linha pode apontar para outra que vem depois
+  // (no finance, um lançamento para o duplicado ou a compra estornada). Uma referência quebrada
+  // ainda recusa o backup inteiro, só que no fim. O pragma vale até o fim desta transação.
+  await tx.script('pragma defer_foreign_keys = on');
   for (const t of [...tabelas].reverse()) await tx.executar(`delete from ${t}`);
   for (const t of tabelas) {
     const validas = colunas.get(t) ?? new Set<string>();

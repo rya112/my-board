@@ -1,6 +1,7 @@
 # Dependências e build
 node_modules/
 dist/
+dist-e2e/
 coverage/
 
 # Segredos (nunca no git)

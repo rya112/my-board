@@ -994,3 +994,172 @@ fieldset.tipo label {
 .sugestao button.secundario {
   background: var(--fundo);
 }
+
+/* Na tela Subprojetos: "Abrir" e "Ligar/Desligar" lado a lado. */
+.acoes-subprojeto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Link com cara de botão. */
+a.principal {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+/* Finanças (#19) */
+.abas {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0 4px;
+  overflow-x: auto;
+}
+
+.abas a {
+  flex: none;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: var(--texto);
+  text-decoration: none;
+}
+
+.abas a[aria-current="page"] {
+  background: var(--destaque);
+  color: var(--texto-destaque);
+}
+
+label.arquivo {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+label.arquivo.ocupado {
+  opacity: 0.45;
+}
+
+.resultados {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resultados li,
+.cartao-financas {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--fundo-secao);
+}
+
+.financas .resultados p,
+.financas .lista-financas p {
+  margin: 4px 0 0;
+}
+
+.lista-financas {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cartao-financas.sem-sugestao {
+  border-left: 4px solid var(--destaque);
+}
+
+.financas .lista-financas p.cabeca {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.lista-financas .descricao {
+  overflow-wrap: anywhere;
+}
+
+.valor {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.valor.entrada {
+  color: #2e9d5b;
+}
+
+.etiqueta {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--fundo);
+  color: var(--dica);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.linha-revisao {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.linha-revisao select {
+  flex: 1;
+  min-width: 0;
+}
+
+.usar-sempre {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.financas .usar-sempre input {
+  width: auto;
+}
+
+.lancamento {
+  padding: 8px 0;
+}
+
+.lancamento + .lancamento {
+  border-top: 1px solid color-mix(in srgb, var(--dica) 25%, transparent);
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.filtros select {
+  flex: 1;
+  min-width: 140px;
+}
+
+.resumo {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0 0 6px;
+}
+
+.resumo dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cartao-financas button.secundario {
+  background: var(--fundo);
+}

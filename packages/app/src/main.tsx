@@ -29,6 +29,15 @@ import './estilo.css';
 
 // Carregada só quando aberta: os plugins nativos não pesam na tela Hoje.
 const Diagnostico = lazy(() => import('./diagnostico/Diagnostico.tsx').then((m) => ({ default: m.Diagnostico })));
+// A aba Finanças (#19) traz a leitura de extratos: só quando aberta.
+const Financas = lazy(() => import('./Financas.tsx').then((m) => ({ default: m.Financas })));
+
+/**
+ * No navegador, os subprojetos só têm banco no build de desenvolvimento e no de testes
+ * (`--mode e2e`): um SQLite na página (banco/navegador.ts). No build normal, a constante é
+ * falsa e o sql.js nem entra no pacote.
+ */
+const SUBPROJETOS_NO_NAVEGADOR = import.meta.env.DEV || import.meta.env.MODE === 'e2e';
 
 /** A IA da captura (#41): no navegador, indisponível. */
 const ia = iaDoAparelho();
@@ -101,13 +110,15 @@ async function abrirDados(): Promise<Abertos> {
     const dados = dadosEmMemoria(diaDeHoje, tarefasDeExemplo(diaDeHoje()));
     const rotina = rotinaSincronizada(dados, coalescer);
     const final = comReagendamento(dados, () => void rotina.disparar(), MUDAM_ROTINA);
-    // No navegador, configuração em memória e nenhum banco: os subprojetos rodam só no aparelho.
+    // No navegador, configuração em memória; banco dos subprojetos só no build de desenvolvimento e no de testes.
     const memoria = new Map<string, unknown>();
     const subprojetos = criarSubprojetos({
       configuracoes: { ler: async (c) => memoria.get(c), gravar: async (c, v) => void memoria.set(c, v) },
-      abrirBanco: async () => {
-        throw new Error('No navegador, os subprojetos não têm banco.');
-      },
+      abrirBanco: SUBPROJETOS_NO_NAVEGADOR
+        ? async (_id, migracoes) => (await import('./banco/navegador.ts')).abrirBancoNoNavegador(migracoes)
+        : async () => {
+            throw new Error('No navegador, os subprojetos não têm banco.');
+          },
       confirmar: (p, origem) => final.confirmar(p, origem),
     });
     return { dados: final, permissoes: null, sincronizarRotina: rotina.sincronizar, subprojetos };
@@ -280,6 +291,13 @@ function Raiz() {
   if (rota === '#backup') return <Backup dados={dados} />;
   if (rota === '#ia') return <Ia dados={dados} ia={ia} />;
   if (rota === '#subprojetos' && abertos) return <Subprojetos subprojetos={abertos.subprojetos} />;
+  if ((rota === '#financas' || rota.startsWith('#financas/')) && abertos) {
+    return (
+      <Suspense fallback={<main class="aviso">Carregando…</main>}>
+        <Financas subprojetos={abertos.subprojetos} rota={rota} dia={diaDeHoje()} />
+      </Suspense>
+    );
+  }
   return (
     <App
       dados={dados}

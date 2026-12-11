@@ -20,17 +20,15 @@ import {
   sugestoesPendentes,
   type TarefaSugerida,
 } from '@my-board/core';
+import { MODULO_FINANCE } from '@my-board/finance';
 import type { BancoDeSubprojeto } from './banco/backup.ts';
 import type { Banco } from './banco/banco.ts';
 
 /** Chave na tabela `configuracoes` (vai no backup junto com o resto). */
 export const CHAVE_SUBPROJETOS = 'subprojetos';
 
-/**
- * Os subprojetos que este app traz. Vazio até o finance (#19) e o trip (#20) chegarem: cada
- * um entra aqui com o módulo do próprio pacote.
- */
-export const MODULOS: readonly ModuloSubprojeto[] = [];
+/** Os subprojetos que este app traz, cada um com o módulo do próprio pacote. O trip (#20) entra depois. */
+export const MODULOS: readonly ModuloSubprojeto[] = [MODULO_FINANCE];
 
 /** O nome do arquivo do banco de um subprojeto no aparelho. */
 export const nomeDoBanco = (id: IdSubprojeto) => `myboard-${id}`;
@@ -69,6 +67,8 @@ export interface Subprojetos {
   ligar(id: IdSubprojeto, ligado: boolean): Promise<void>;
   estados(): Promise<EstadoDoSubprojeto[]>;
   doHoje(hoje: string): Promise<DoHoje>;
+  /** O banco de um subprojeto ligado, para a aba dele. Desligado, recusa. */
+  banco(id: IdSubprojeto): Promise<Banco>;
   /** A pessoa confirmou: a sugestão vira tarefa e não aparece mais. */
   aceitar(s: SugestaoDeSubprojeto): Promise<void>;
   /** A sugestão some sem virar tarefa. */
@@ -220,6 +220,12 @@ export function criarSubprojetos({
         await gravar(marcarVista(c, id));
       }),
     dispensar: ({ id }) => naFila(async () => gravar(marcarVista(await config(), id))),
+    async banco(id) {
+      const m = porId.get(id);
+      if (!m) throw new Error(`Subprojeto desconhecido: ${id}.`);
+      if (!(await config()).ligados.includes(id)) throw new Error(`${m.descricao.nome} está desligado.`);
+      return banco(m);
+    },
     paraExportar: async () => bancosDe(await ligados()),
     paraRestaurar: (ids) => bancosDe(modulos.filter((m) => ids.includes(m.descricao.id))),
   };
