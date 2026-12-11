@@ -1272,3 +1272,14 @@ button.voltar-lista {
 button.secundario.perigo {
   color: var(--perigo);
 }
+
+/* Ajustes → Trazer do Jatobá */
+.financas label.secundario.arquivo {
+  background: var(--fundo-secao);
+  color: var(--texto);
+}
+
+.financas .conferencia .diferente .cabeca span:last-child {
+  color: var(--perigo);
+  font-weight: 600;
+}

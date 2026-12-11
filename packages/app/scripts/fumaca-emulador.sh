@@ -21,7 +21,8 @@
 # 6h. a tela Missões marca uma missão (a migração 5 rodou: a coluna missao_id existe);
 # 6i. liga Finanças em Subprojetos (o banco myboard-finance abre e migra no aparelho), importa
 #     um extrato fictício pela aba, fecha o app e confere que os lançamentos e o card na tela
-#     Hoje continuam lá; abre o resumo do mês, cria uma meta e abre os ajustes;
+#     Hoje continuam lá; abre o resumo do mês, cria uma meta e abre os ajustes; traz a
+#     exportação de exemplo do Jatobá e confere que todos os meses batem;
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
 #    app não é depurável.
 set -euo pipefail
@@ -482,9 +483,26 @@ js "(() => {
 esperar 'Meta “Reserva” criada.' || falhar "A meta não foi criada no aparelho."
 js 'location.hash = "#financas/ajustes"' >/dev/null || falhar "Não deu para abrir os ajustes."
 esperar 'Nova regra' || falhar "A tela de ajustes não abriu."
+# Trazer do Jatobá: a exportação de exemplo troca os dados (o confirm nativo travaria o teste) e os
+# totais de cada mês, refeitos no SQLite do aparelho, têm de bater com os do Jatobá.
+jatoba="$(dirname "$0")/../../finance/test/fixtures/jatoba-exportacao.json"
+b64=$(base64 -w0 "$jatoba")
+js "(() => {
+  window.confirm = () => true;
+  const bytes = Uint8Array.from(atob('$b64'), (c) => c.charCodeAt(0));
+  const dt = new DataTransfer();
+  dt.items.add(new File([bytes], 'jatoba-para-my-board.json'));
+  const input = document.querySelector('section[aria-label=\"Trazer do Jatobá\"] input[type=file]');
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return 'ok';
+})()" >/dev/null || falhar "Não deu para entregar a exportação do Jatobá."
+esperar 'Todos os meses bateram' || falhar "Os dados do Jatobá não foram trazidos ou algum mês não bateu."
+js 'location.hash = "#financas/mes/2026-10-01"' >/dev/null || falhar "Não deu para abrir o resumo de outubro."
+esperar '9.059,90' || falhar "O resumo de outubro não mostra as receitas que vieram do Jatobá."
 js 'location.hash = "#hoje"' >/dev/null || falhar "Não deu para voltar para a tela Hoje."
 esperar 'Diagnóstico' || falhar "A tela Hoje não voltou."
-echo "Finanças: ligado, extrato importado no banco próprio e de volta depois de fechar; mês, metas e ajustes abrem."
+echo "Finanças: ligado, extrato importado no banco próprio e de volta depois de fechar; mês, metas e ajustes abrem; dados do Jatobá trazidos com os meses conferidos."
 
 if [ -n "$apk_release" ]; then
   # Outra assinatura: o Android só aceita por cima depois de desinstalar.

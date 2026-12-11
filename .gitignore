@@ -27,6 +27,8 @@ secrets/
 *.CSV
 !packages/finance/test/fixtures/*.ofx
 !packages/finance/test/fixtures/*.csv
+# A exportação do Jatobá tem todos os dados financeiros: nunca no repositório.
+jatoba-para-my-board*.json
 
 # Claude Code
 .claude/settings.local.json
