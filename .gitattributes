@@ -3,3 +3,5 @@
 *.jpg binary
 *.ico binary
 *.bat text eol=crlf
+# Extratos de teste: os bytes contam (codificação e fins de linha).
+packages/finance/test/fixtures/** binary

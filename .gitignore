@@ -19,6 +19,14 @@ secrets/
 *.log
 *.myboard
 
+# Extratos bancários: só os fictícios dos testes do finance entram no git
+*.ofx
+*.csv
+*.OFX
+*.CSV
+!packages/finance/test/fixtures/*.ofx
+!packages/finance/test/fixtures/*.csv
+
 # Claude Code
 .claude/settings.local.json
 
