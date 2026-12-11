@@ -21,7 +21,7 @@
 # 6h. a tela Missões marca uma missão (a migração 5 rodou: a coluna missao_id existe);
 # 6i. liga Finanças em Subprojetos (o banco myboard-finance abre e migra no aparelho), importa
 #     um extrato fictício pela aba, fecha o app e confere que os lançamentos e o card na tela
-#     Hoje continuam lá;
+#     Hoje continuam lá; abre o resumo do mês, cria uma meta e abre os ajustes;
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
 #    app não é depurável.
 set -euo pipefail
@@ -463,9 +463,28 @@ esperar 'Finanças de outubro' || falhar "O card de Finanças não apareceu na t
 js 'location.hash = "#financas/lancamentos"' >/dev/null || falhar "Não deu para abrir os lançamentos."
 esperar '7 lançamentos' || falhar "Os lançamentos não voltaram do banco do finance."
 adb shell run-as "$pacote" ls databases | grep -q 'myboard-finance' || falhar "O arquivo do banco do finance não está no aparelho."
+# As outras telas da aba leem o mesmo banco: resumo do mês, metas (cria uma) e ajustes.
+js 'location.hash = "#financas/mes/2026-10-01"' >/dev/null || falhar "Não deu para abrir o resumo do mês."
+esperar 'Saldo' || falhar "O resumo do mês não abriu."
+js 'location.hash = "#financas/metas"' >/dev/null || falhar "Não deu para abrir as metas."
+esperar 'Nenhuma meta ainda' || falhar "A tela de metas não abriu."
+[ "$(clicar_texto 'Nova meta')" = ok ] || falhar "Botão Nova meta não encontrado."
+js "(() => {
+  const campos = document.querySelectorAll('form[aria-label=\"Nova meta\"] input[type=text]');
+  const por = (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
+  por(campos[0], 'Reserva');
+  por(campos[1], '1000');
+  return new Promise((pronto) => setTimeout(() => {
+    document.querySelector('form[aria-label=\"Nova meta\"]').requestSubmit();
+    pronto('ok');
+  }, 300));
+})()" >/dev/null || falhar "Não deu para criar a meta."
+esperar 'Meta “Reserva” criada.' || falhar "A meta não foi criada no aparelho."
+js 'location.hash = "#financas/ajustes"' >/dev/null || falhar "Não deu para abrir os ajustes."
+esperar 'Nova regra' || falhar "A tela de ajustes não abriu."
 js 'location.hash = "#hoje"' >/dev/null || falhar "Não deu para voltar para a tela Hoje."
 esperar 'Diagnóstico' || falhar "A tela Hoje não voltou."
-echo "Finanças: ligado, extrato importado no banco próprio e de volta depois de fechar."
+echo "Finanças: ligado, extrato importado no banco próprio e de volta depois de fechar; mês, metas e ajustes abrem."
 
 if [ -n "$apk_release" ]; then
   # Outra assinatura: o Android só aceita por cima depois de desinstalar.

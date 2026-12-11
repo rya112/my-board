@@ -4,11 +4,7 @@ import {
   contarLancamentos,
   contarSuspeitos,
   definirCategoria,
-  ErroCategoria,
-  ErroCsv,
-  ErroDuplicado,
   ErroImportacao,
-  ErroOfx,
   formatarDinheiro,
   importarArquivo,
   type LinhaLancamento,
@@ -25,52 +21,55 @@ import {
   type ResumoDoMes,
   resolverSuspeito,
   resumoDoMes,
-  type TipoCategoria,
 } from '@my-board/finance';
 import { useEffect, useState } from 'preact/hooks';
 import type { Banco } from './banco/banco.ts';
+import { Ajustes } from './financas/Ajustes.tsx';
+import { Assinaturas } from './financas/Assinaturas.tsx';
+import { dataBr, GRUPOS, mensagemDe, nomeDoMes, POR_PAGINA, plural, SeletorDeCategoria, Valor } from './financas/comum.tsx';
+import { Lancamento } from './financas/Lancamento.tsx';
+import { Mes } from './financas/Mes.tsx';
+import { Metas } from './financas/Metas.tsx';
 import type { Subprojetos } from './subprojetos.ts';
 
 /**
- * A aba Finanças (#19): importar extratos, revisar categorias e ver os lançamentos. Os dados
- * ficam no banco do finance, só no celular. Rotas: #financas, #financas/revisar,
- * #financas/lancamentos.
+ * A aba Finanças (#19): importar extratos, revisar categorias, os lançamentos, o resumo do mês,
+ * metas, assinaturas e ajustes. Os dados ficam no banco do finance, só no celular. Rotas:
+ * #financas[/revisar|/lancamentos[/<mês>[/<categoria>]]|/mes[/<mês>]|/metas|/assinaturas|/ajustes],
+ * e #financas/lancamento/<id> para um lançamento.
  */
 
 const VISTAS = [
   { id: '', nome: 'Início' },
   { id: 'revisar', nome: 'Revisar' },
   { id: 'lancamentos', nome: 'Lançamentos' },
+  { id: 'mes', nome: 'Mês' },
+  { id: 'metas', nome: 'Metas' },
+  { id: 'assinaturas', nome: 'Assinaturas' },
+  { id: 'ajustes', nome: 'Ajustes' },
 ] as const;
-type Vista = (typeof VISTAS)[number]['id'];
+type Vista = (typeof VISTAS)[number]['id'] | 'lancamento';
 
-const GRUPOS: readonly { tipo: TipoCategoria; nome: string }[] = [
-  { tipo: 'despesa', nome: 'Despesas' },
-  { tipo: 'receita', nome: 'Receitas' },
-  { tipo: 'movimentacao', nome: 'Movimentações (não contam como gasto)' },
-];
-
-const POR_PAGINA = 50;
-
-export const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-export const nomeDoMes = (mes: string) =>
-  new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${mes.slice(0, 7)}-01T00:00:00Z`));
-const plural = (n: number, um: string, varios: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
-
-/** Mensagem para a tela: as do finance são escritas para a pessoa; o resto vira uma genérica. */
-function mensagemDe(e: unknown, generica: string): string {
-  const doFinance = [ErroImportacao, ErroOfx, ErroCsv, ErroCategoria, ErroDuplicado];
-  return doFinance.some((c) => e instanceof c) && e instanceof Error ? e.message : generica;
-}
-
-function Valor({ centavos, moeda }: { centavos: number; moeda: string }) {
-  return <span class={centavos > 0 ? 'valor entrada' : 'valor'}>{formatarDinheiro(centavos, moeda)}</span>;
+/**
+ * '#financas/lancamentos/2026-10-01/12' → vista 'lancamentos' com ['2026-10-01', '12'];
+ * '#financas/lancamento/42' → o detalhe do lançamento 42.
+ */
+export function lerRota(rota: string): { vista: Vista; partes: string[] } {
+  const [, vista = '', ...partes] = rota.replace(/^#/, '').split('/');
+  if (vista === 'lancamento') return { vista, partes };
+  const conhecida = VISTAS.find((v) => v.id === vista);
+  return conhecida ? { vista: conhecida.id, partes } : { vista: '', partes: [] };
 }
 
 export function Financas({ subprojetos, rota, dia }: { subprojetos: Subprojetos; rota: string; dia: string }) {
   const [banco, setBanco] = useState<Banco | null>(null);
   const [estado, setEstado] = useState<'carregando' | 'desligado' | 'erro' | 'pronto'>('carregando');
-  const vista: Vista = VISTAS.find((v) => v.id !== '' && rota === `#financas/${v.id}`)?.id ?? '';
+  const { vista, partes } = lerRota(rota);
+
+  // A barra de abas rola na horizontal: a aba aberta fica sempre à vista.
+  useEffect(() => {
+    document.querySelector('.abas [aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [vista, estado]);
 
   useEffect(() => {
     void (async () => {
@@ -116,7 +115,12 @@ export function Financas({ subprojetos, rota, dia }: { subprojetos: Subprojetos;
           </nav>
           {vista === '' && <Inicio banco={banco} dia={dia} />}
           {vista === 'revisar' && <Revisar banco={banco} />}
-          {vista === 'lancamentos' && <Lancamentos banco={banco} />}
+          {vista === 'lancamentos' && <Lancamentos banco={banco} mesInicial={partes[0]} categoriaInicial={partes[1]} />}
+          {vista === 'mes' && <Mes banco={banco} mesInicial={partes[0]} />}
+          {vista === 'metas' && <Metas banco={banco} dia={dia} />}
+          {vista === 'assinaturas' && <Assinaturas banco={banco} dia={dia} />}
+          {vista === 'ajustes' && <Ajustes banco={banco} />}
+          {vista === 'lancamento' && <Lancamento banco={banco} id={Number(partes[0])} />}
         </>
       )}
     </main>
@@ -257,39 +261,6 @@ function Inicio({ banco, dia }: { banco: Banco; dia: string }) {
 }
 
 // ---------- Revisar: duplicados e categorias ----------
-
-function SeletorDeCategoria({
-  categorias,
-  valor,
-  mudar,
-  rotulo,
-}: {
-  categorias: readonly Categoria[];
-  valor: number | null;
-  mudar: (id: number | null) => void;
-  rotulo: string;
-}) {
-  return (
-    <select
-      aria-label={rotulo}
-      value={valor === null ? '' : String(valor)}
-      onChange={(e) => mudar(e.currentTarget.value ? Number(e.currentTarget.value) : null)}
-    >
-      {valor === null && <option value="">Escolha a categoria</option>}
-      {GRUPOS.map((g) => (
-        <optgroup key={g.tipo} label={g.nome}>
-          {categorias
-            .filter((c) => c.tipo === g.tipo)
-            .map((c) => (
-              <option key={c.id} value={String(c.id)}>
-                {c.nome}
-              </option>
-            ))}
-        </optgroup>
-      ))}
-    </select>
-  );
-}
 
 function notaDaSugestao(l: LinhaRevisao, categorias: readonly Categoria[]): string {
   if (l.categoriaId === null) return 'Sem sugestão.';
@@ -532,11 +503,19 @@ function Revisar({ banco }: { banco: Banco }) {
 
 // ---------- Lançamentos ----------
 
-function Lancamentos({ banco }: { banco: Banco }) {
+function Lancamentos({
+  banco,
+  mesInicial,
+  categoriaInicial,
+}: {
+  banco: Banco;
+  mesInicial?: string | undefined;
+  categoriaInicial?: string | undefined;
+}) {
   const [meses, setMeses] = useState<string[] | null>(null);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
-  const [mes, setMes] = useState('');
-  const [categoria, setCategoria] = useState('');
+  const [mes, setMes] = useState(mesInicial ?? '');
+  const [categoria, setCategoria] = useState(categoriaInicial ?? '');
   const [linhas, setLinhas] = useState<LinhaLancamento[]>([]);
   const [total, setTotal] = useState(0);
 
@@ -545,7 +524,8 @@ function Lancamentos({ banco }: { banco: Banco }) {
       const [m, c] = await Promise.all([listarMeses(banco), listarCategorias(banco)]);
       setMeses(m);
       setCategorias(c);
-      setMes(m[0] ?? '');
+      // Vindo do resumo do mês, o filtro já vem na rota.
+      if (mesInicial === undefined) setMes(m[0] ?? '');
     })();
   }, [banco]);
 
@@ -605,10 +585,10 @@ function Lancamentos({ banco }: { banco: Banco }) {
         {linhas.map((l) => (
           <li key={l.id} class="lancamento">
             <p class="cabeca">
-              <span class="descricao">
+              <a class="descricao" href={`#financas/lancamento/${l.id}`}>
                 {l.descricaoLimpa ?? l.descricao}
                 {l.parcela && <span class="etiqueta">parcela {l.parcela}</span>}
-              </span>
+              </a>
               <Valor centavos={l.valor} moeda={l.moeda} />
             </p>
             <p class="dica">
