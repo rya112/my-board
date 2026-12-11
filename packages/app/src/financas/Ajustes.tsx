@@ -172,9 +172,9 @@ function Categorias({
             placeholder="Nome"
             maxLength={40}
             value={nova.nome}
-            onInput={(e) => setNova({ ...nova, nome: e.currentTarget.value })}
+            onInput={({ currentTarget: { value: v } }) => setNova((a) => a && { ...a, nome: v })}
           />
-          <SeletorDeTipo valor={nova.tipo} mudar={(tipo) => setNova({ ...nova, tipo })} />
+          <SeletorDeTipo valor={nova.tipo} mudar={(tipo) => setNova((a) => a && { ...a, tipo })} />
           <div class="botoes">
             <button type="button" class="secundario" onClick={() => setNova(null)}>
               Cancelar
@@ -224,17 +224,26 @@ function FormularioDeRegra({
     >
       <label>
         Se a descrição contém
-        <input type="text" maxLength={80} value={r.padrao} onInput={(e) => setR({ ...r, padrao: e.currentTarget.value })} />
+        <input
+          type="text"
+          maxLength={80}
+          value={r.padrao}
+          onInput={({ currentTarget: { value: v } }) => setR((a) => ({ ...a, padrao: v }))}
+        />
       </label>
       <div class="linha-revisao">
-        <select aria-label="Direção" value={r.direcao} onChange={(e) => setR({ ...r, direcao: e.currentTarget.value })}>
+        <select aria-label="Direção" value={r.direcao} onChange={({ currentTarget: { value: v } }) => setR((a) => ({ ...a, direcao: v }))}>
           {Object.entries(DIRECOES).map(([v, t]) => (
             <option key={v} value={v}>
               {t}
             </option>
           ))}
         </select>
-        <select aria-label="Tipo de conta" value={r.tipoConta} onChange={(e) => setR({ ...r, tipoConta: e.currentTarget.value })}>
+        <select
+          aria-label="Tipo de conta"
+          value={r.tipoConta}
+          onChange={({ currentTarget: { value: v } }) => setR((a) => ({ ...a, tipoConta: v }))}
+        >
           {Object.entries(TIPOS_DE_CONTA).map(([v, t]) => (
             <option key={v} value={v}>
               {t}
@@ -245,7 +254,7 @@ function FormularioDeRegra({
       <SeletorDeCategoria
         categorias={categorias}
         valor={r.categoriaId || null}
-        mudar={(id) => setR({ ...r, categoriaId: id ?? 0 })}
+        mudar={(id) => setR((a) => ({ ...a, categoriaId: id ?? 0 }))}
         rotulo="Categoria da regra"
       />
       <div class="botoes">
@@ -378,7 +387,7 @@ function Contas({ banco, contas, acao }: { banco: Banco; contas: readonly InfoDa
                 aria-label={`Nome de ${c.nome}`}
                 maxLength={40}
                 value={nomes[c.id] ?? c.nome}
-                onInput={(e) => setNomes({ ...nomes, [c.id]: e.currentTarget.value })}
+                onInput={({ currentTarget: { value: v } }) => setNomes((a) => ({ ...a, [c.id]: v }))}
               />
               <button type="submit" class="secundario" disabled={acao.ocupado || (nomes[c.id] ?? c.nome) === c.nome}>
                 Salvar

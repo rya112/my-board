@@ -46,25 +46,25 @@ interface Formulario {
 }
 const VAZIO: Formulario = { nome: '', alvo: '', prazo: '', guardado: '' };
 
-function CamposDaMeta({ f, mudar, comGuardado }: { f: Formulario; mudar: (f: Formulario) => void; comGuardado: boolean }) {
+function CamposDaMeta({ f, mudar, comGuardado }: { f: Formulario; mudar: (campos: Partial<Formulario>) => void; comGuardado: boolean }) {
   return (
     <>
       <label>
         Nome
-        <input type="text" value={f.nome} maxLength={60} onInput={(e) => mudar({ ...f, nome: e.currentTarget.value })} />
+        <input type="text" value={f.nome} maxLength={60} onInput={(e) => mudar({ nome: e.currentTarget.value })} />
       </label>
       <label>
         Quanto quer juntar (R$)
-        <input type="text" inputMode="decimal" value={f.alvo} onInput={(e) => mudar({ ...f, alvo: e.currentTarget.value })} />
+        <input type="text" inputMode="decimal" value={f.alvo} onInput={(e) => mudar({ alvo: e.currentTarget.value })} />
       </label>
       <label>
         Até quando (opcional)
-        <input type="month" value={f.prazo} onInput={(e) => mudar({ ...f, prazo: e.currentTarget.value })} />
+        <input type="month" value={f.prazo} onInput={(e) => mudar({ prazo: e.currentTarget.value })} />
       </label>
       {comGuardado && (
         <label>
           Já guardado (opcional)
-          <input type="text" inputMode="decimal" value={f.guardado} onInput={(e) => mudar({ ...f, guardado: e.currentTarget.value })} />
+          <input type="text" inputMode="decimal" value={f.guardado} onInput={(e) => mudar({ guardado: e.currentTarget.value })} />
         </label>
       )}
     </>
@@ -92,11 +92,15 @@ function Detalhe({ banco, meta, dia, acao }: { banco: Banco; meta: ProgressoMeta
               await registrarMovimento(banco, meta.id, mov);
               return mov.tipo === 'guardar' ? 'Guardado.' : 'Retirada registrada.';
             })
-            .then((deu) => deu && setMov({ ...mov, valor: '', nota: '' }));
+            .then((deu) => deu && setMov((a) => ({ ...a, valor: '', nota: '' })));
         }}
       >
         <div class="linha-revisao">
-          <select aria-label="Guardar ou retirar" value={mov.tipo} onChange={(e) => setMov({ ...mov, tipo: e.currentTarget.value })}>
+          <select
+            aria-label="Guardar ou retirar"
+            value={mov.tipo}
+            onChange={({ currentTarget: { value: v } }) => setMov((a) => ({ ...a, tipo: v }))}
+          >
             <option value="guardar">Guardei</option>
             <option value="retirar">Retirei</option>
           </select>
@@ -106,18 +110,23 @@ function Detalhe({ banco, meta, dia, acao }: { banco: Banco; meta: ProgressoMeta
             aria-label="Valor"
             placeholder="Valor"
             value={mov.valor}
-            onInput={(e) => setMov({ ...mov, valor: e.currentTarget.value })}
+            onInput={({ currentTarget: { value: v } }) => setMov((a) => ({ ...a, valor: v }))}
           />
         </div>
         <div class="linha-revisao">
-          <input type="date" aria-label="Data" value={mov.data} onInput={(e) => setMov({ ...mov, data: e.currentTarget.value })} />
+          <input
+            type="date"
+            aria-label="Data"
+            value={mov.data}
+            onInput={({ currentTarget: { value: v } }) => setMov((a) => ({ ...a, data: v }))}
+          />
           <input
             type="text"
             aria-label="Nota"
             placeholder="Nota (opcional)"
             maxLength={120}
             value={mov.nota}
-            onInput={(e) => setMov({ ...mov, nota: e.currentTarget.value })}
+            onInput={({ currentTarget: { value: v } }) => setMov((a) => ({ ...a, nota: v }))}
           />
         </div>
         <button type="submit" class="principal" disabled={acao.ocupado}>
@@ -170,7 +179,7 @@ function Detalhe({ banco, meta, dia, acao }: { banco: Banco; meta: ProgressoMeta
               .then((deu) => deu && setEditando(null));
           }}
         >
-          <CamposDaMeta f={editando} mudar={setEditando} comGuardado={false} />
+          <CamposDaMeta f={editando} mudar={(c) => setEditando((a) => a && { ...a, ...c })} comGuardado={false} />
           <div class="botoes">
             <button type="button" class="secundario" onClick={() => setEditando(null)}>
               Cancelar
@@ -293,7 +302,7 @@ export function Metas({ banco, dia }: { banco: Banco; dia: string }) {
               .then((deu) => deu && setNova(null));
           }}
         >
-          <CamposDaMeta f={nova} mudar={setNova} comGuardado />
+          <CamposDaMeta f={nova} mudar={(c) => setNova((a) => a && { ...a, ...c })} comGuardado />
           <div class="botoes">
             <button type="button" class="secundario" onClick={() => setNova(null)}>
               Cancelar
@@ -329,7 +338,7 @@ export function Metas({ banco, dia }: { banco: Banco; dia: string }) {
                   <select
                     aria-label={`Meta para ${l.descricao}`}
                     value={String(ligarEm[l.id] ?? metas[0]?.id ?? '')}
-                    onChange={(e) => setLigarEm({ ...ligarEm, [l.id]: Number(e.currentTarget.value) })}
+                    onChange={({ currentTarget: { value: v } }) => setLigarEm((a) => ({ ...a, [l.id]: Number(v) }))}
                   >
                     {metas.map((m) => (
                       <option key={m.id} value={String(m.id)}>
