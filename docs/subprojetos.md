@@ -9,7 +9,7 @@ packages/trip       ex-Partiu (#20)
 packages/app        tela Hoje, abas dos subprojetos, banco, backup
 ```
 
-Enquanto nenhum subprojeto existe, o app fica igual: o link **🧩 Subprojetos** só aparece no rodapé da tela Hoje quando a versão traz pelo menos um.
+O link **🧩 Subprojetos** fica no rodapé da tela Hoje. O finance já vem no app ([finanças](finance.md)) e o trip chega depois. Cada subprojeto ligado tem uma aba própria, aberta pelos cards dele na tela Hoje ou pelo botão **Abrir** em 🧩 Subprojetos. A do finance é `#financas`.
 
 ## Isolamento
 
@@ -55,9 +55,16 @@ O arquivo ganha um bloco por subprojeto ligado, ao lado das tabelas do banco pri
 
 Cada bloco tem o esquema do banco do subprojeto e é convertido pelas regras dele, como o principal.
 
+- **Linhas que apontam para outras.** Uma linha pode apontar para outra que vem depois dela na tabela: no finance, um estorno aponta para a compra que ele devolve. Por isso, na restauração, as chaves estrangeiras são conferidas só no fim da transação (`defer_foreign_keys`). Uma referência quebrada continua recusando o backup inteiro.
 - **Restaurar** troca o banco principal e o de cada subprojeto que tem bloco no arquivo. As transações ficam uma dentro da outra: se qualquer linha de qualquer bloco for recusada, nada muda em nenhum banco. Fica um limite: cada arquivo confirma a própria transação, então uma falha no último COMMIT, o do banco principal, depois do de um subprojeto, deixaria os dois diferentes.
 - **Subprojeto ligado sem bloco no arquivo** fica como está. Ele passa a desligado, porque as configurações do backup dizem isso, mas os dados não são apagados.
 - **Bloco de um subprojeto que este app não tem** (backup de uma versão mais nova): o app recusa o arquivo inteiro e pede para atualizar.
+
+## No navegador
+
+No navegador, os subprojetos têm banco só no build de desenvolvimento (`npm run dev`) e no de testes (`npm run build:e2e --workspace @my-board/app`, que gera `dist-e2e`). Nesses dois casos, o banco é um SQLite na própria página: o sql.js, na versão asm.js, que dispensa mudar a política de segurança. Ele fica só na memória, então recarregar a página zera os dados.
+
+O build normal e o APK não trazem o sql.js, e o CI confere isso. No aparelho, o banco é sempre o do plugin.
 
 ## Compartilhamento
 

@@ -97,6 +97,7 @@ export {
   type SituacaoMeta,
 } from './metas.ts';
 export { MIGRACOES } from './migracoes.ts';
+export { criarFinance, MODULO_FINANCE, ROTA_FINANCE, TABELAS_FINANCE } from './modulo.ts';
 export { dataOfx, decodificarOfx, ErroOfx, lerOfx, parcelaDoTexto } from './ofx.ts';
 export {
   CATEGORIAS_DO_BANCO,

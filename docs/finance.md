@@ -9,11 +9,35 @@ A migração sai em partes:
 | Parte | O que traz | Estado |
 | --- | --- | --- |
 | 1 | Leitura de OFX e do CSV da fatura do C6, importação sem duplicar, categorias e regras, revisão, possíveis duplicados | Feito (#62) |
-| 2 | Metas, assinaturas, resumo do mês, ajustes (categorias, regras e contas) e detalhe do lançamento | Este PR |
-| 3 | A aba Finanças no app, os cards e as sugestões na tela Hoje, e o liga/desliga | A seguir |
+| 2 | Metas, assinaturas, resumo do mês, ajustes (categorias, regras e contas) e detalhe do lançamento | Feito (#63) |
+| 3a | Finanças no app: liga/desliga, aba com importação, Revisar (com duplicados) e Lançamentos, cards e sugestões na tela Hoje | Este PR |
+| 3b | Na aba: resumo do mês, metas, assinaturas, ajustes e detalhe do lançamento | A seguir |
 | 4 | Trazer os dados do Jatobá atual e conferir os totais de agosto a outubro | A seguir |
 
-Até a parte 3, o finance não aparece no app: o pacote existe, mas não está registrado em `MODULOS`.
+## No app
+
+Ligue em **🧩 Subprojetos → Ligar Finanças** e toque em **Abrir Finanças**.
+
+- **Início:** em **Escolher arquivos**, um ou mais extratos de uma vez. Cada arquivo mostra quantos lançamentos são novos, quantos já existiam e os avisos da leitura. Um arquivo que não é extrato aparece com o motivo, sem atrapalhar os outros. Embaixo ficam o que falta revisar e o resumo do mês mais recente.
+- **Revisar:**
+  - primeiro os possíveis duplicados, com "É o mesmo" e "São dois";
+  - depois as categorias: os lançamentos sem sugestão vêm antes, e cada um traz a origem da sugestão (regra, categoria do banco ou estorno);
+  - "Usar sempre que a descrição contiver" cria uma regra para os parecidos;
+  - "Salvar os N com categoria" grava a página inteira.
+
+  Uma sugestão aceita como veio continua marcada com a origem dela. Uma categoria trocada ou uma regra nova ficam como escolha à mão.
+- **Lançamentos:** filtro por mês de competência e por categoria (inclusive "sem categoria"), 50 de cada vez.
+
+**Na tela Hoje**, com o finance ligado, aparecem até três cards:
+- o que falta revisar;
+- o resumo do mês mais recente;
+- as metas.
+
+Aparecem também duas sugestões de tarefa:
+- **"Revisar N lançamentos":** uma a cada extrato importado.
+- **"Fechar <mês>: importar os extratos e revisar":** a partir do dia 3. O prazo é o dia 10; vista depois do dia 10, ela chega sem prazo, para não nascer atrasada.
+
+Em 🧩 Subprojetos, a saúde mostra a data do último extrato importado e pede atenção depois de 45 dias sem importar.
 
 ## Como funciona
 

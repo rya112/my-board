@@ -34,6 +34,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: o build normal não traz o SQLite do navegador (sql.js, só no modo e2e)
+        run: |
+          if grep -rl 'sqlite3_open' packages/app/dist; then
+            echo "o sql.js entrou no build normal"
+            exit 1
+          fi
 
   android:
     name: android (APK + emulador)

@@ -19,7 +19,9 @@
 # 6g. a tela Progresso abre (a migração 4 rodou: a lista de resgates lê a coluna nova) e
 #     grava uma recompensa na loja;
 # 6h. a tela Missões marca uma missão (a migração 5 rodou: a coluna missao_id existe);
-# 6i. a tela Subprojetos abre, sem nenhum nesta versão, e o link não aparece na tela Hoje;
+# 6i. liga Finanças em Subprojetos (o banco myboard-finance abre e migra no aparelho), importa
+#     um extrato fictício pela aba, fecha o app e confere que os lançamentos e o card na tela
+#     Hoje continuam lá;
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
 #    app não é depurável.
 set -euo pipefail
@@ -426,13 +428,44 @@ js "([...document.querySelectorAll('.missao')].find((b) => b.textContent.include
 esperar 'Missão cumprida: Pós 5/5' || falhar "A missão não foi marcada."
 echo "Missões: $(grep -o '[0-9]* de [0-9]* missões da semana' emulador/texto.txt)."
 
-# Subprojetos (#18): ainda nenhum; a tela abre e a Hoje não mostra o link.
+# Finanças (#19): o banco do subprojeto é outro arquivo (myboard-finance), com as migrações dele.
+clicar_texto() {
+  js "(() => {
+    const b = [...document.querySelectorAll('button, a')].find((x) => x.textContent.trim() === '$1');
+    if (!b) return 'não achei';
+    b.click();
+    return 'ok';
+  })()"
+}
 js 'location.hash = "#subprojetos"' >/dev/null || falhar "Não deu para abrir a tela Subprojetos."
-esperar 'Nenhum subprojeto nesta versão.' || falhar "A tela Subprojetos não abriu."
+esperar 'Finanças desligado.' || falhar "A tela Subprojetos não mostrou Finanças."
+[ "$(clicar_texto 'Ligar Finanças')" = ok ] || falhar "Botão Ligar Finanças não encontrado."
+esperar 'Nenhum extrato importado ainda.' || falhar "Finanças não abriu o banco dele no aparelho."
+[ "$(clicar_texto 'Abrir Finanças')" = ok ] || falhar "Link Abrir Finanças não encontrado."
+esperar 'Escolher arquivos' || falhar "A aba Finanças não abriu."
+# O seletor de arquivos do Android é outra tela: o arquivo entra pelo mesmo evento que ele dispararia.
+extrato="$(dirname "$0")/../../finance/test/fixtures/banco-exemplo-corrente.ofx"
+b64=$(base64 -w0 "$extrato")
+js "(() => {
+  const bytes = Uint8Array.from(atob('$b64'), (c) => c.charCodeAt(0));
+  const dt = new DataTransfer();
+  dt.items.add(new File([bytes], 'conta-exemplo.ofx'));
+  const input = document.querySelector('input[type=file]');
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  return 'ok';
+})()" >/dev/null || falhar "Não deu para entregar o extrato à aba."
+esperar 'Conta final 0000: 7 novos' || falhar "O extrato não foi importado no aparelho."
+adb shell am force-stop "$pacote"
+abrir
+esperar 'Anotar' || falhar "O app não abriu de novo."
+esperar 'Finanças de outubro' || falhar "O card de Finanças não apareceu na tela Hoje depois de reabrir."
+js 'location.hash = "#financas/lancamentos"' >/dev/null || falhar "Não deu para abrir os lançamentos."
+esperar '7 lançamentos' || falhar "Os lançamentos não voltaram do banco do finance."
+adb shell run-as "$pacote" ls databases | grep -q 'myboard-finance' || falhar "O arquivo do banco do finance não está no aparelho."
 js 'location.hash = "#hoje"' >/dev/null || falhar "Não deu para voltar para a tela Hoje."
 esperar 'Diagnóstico' || falhar "A tela Hoje não voltou."
-if grep -q 'Subprojetos' emulador/texto.txt; then falhar "O link Subprojetos apareceu sem nenhum subprojeto."; fi
-echo "Subprojetos: nenhum nesta versão."
+echo "Finanças: ligado, extrato importado no banco próprio e de volta depois de fechar."
 
 if [ -n "$apk_release" ]; then
   # Outra assinatura: o Android só aceita por cima depois de desinstalar.

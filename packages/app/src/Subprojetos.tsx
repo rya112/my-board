@@ -1,8 +1,11 @@
-import { PODE_COMPARTILHAR } from '@my-board/core';
+import { type IdSubprojeto, PODE_COMPARTILHAR } from '@my-board/core';
 import { useEffect, useState } from 'preact/hooks';
 import type { EstadoDoSubprojeto, Subprojetos as Gerenciador } from './subprojetos.ts';
 
 const SAUDE: Record<'ok' | 'atencao' | 'erro', string> = { ok: '✅', atencao: '⚠️', erro: '❌' };
+
+/** A aba de cada subprojeto, quando ligado. */
+const ROTAS: Readonly<Partial<Record<IdSubprojeto, string>>> = { finance: '#financas' };
 
 /** Ligar e desligar os subprojetos (#18). Os dois desligados é o padrão, e o app funciona igual. */
 export function Subprojetos({ subprojetos }: { subprojetos: Gerenciador }) {
@@ -70,9 +73,16 @@ export function Subprojetos({ subprojetos }: { subprojetos: Gerenciador }) {
               </p>
             )}
             {!PODE_COMPARTILHAR[e.descricao.id] && <p class="dica">Nunca é compartilhado com ninguém.</p>}
-            <button type="button" class={e.ligado ? 'secundario' : ''} disabled={ocupado} onClick={() => void ligar(e)}>
-              {e.ligado ? `Desligar ${e.descricao.nome}` : `Ligar ${e.descricao.nome}`}
-            </button>
+            <div class="acoes-subprojeto">
+              {e.ligado && ROTAS[e.descricao.id] && (
+                <a class="principal" href={ROTAS[e.descricao.id]}>
+                  Abrir {e.descricao.nome}
+                </a>
+              )}
+              <button type="button" class={e.ligado ? 'secundario' : ''} disabled={ocupado} onClick={() => void ligar(e)}>
+                {e.ligado ? `Desligar ${e.descricao.nome}` : `Ligar ${e.descricao.nome}`}
+              </button>
+            </div>
           </section>
         ))
       )}
