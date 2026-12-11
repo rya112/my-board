@@ -32,6 +32,7 @@ export {
 export {
   abrirBackup,
   BACKUP_PADRAO,
+  type BlocoBackup,
   type ConfigBackup,
   type ConteudoBackup,
   cifrarBackup,
@@ -187,6 +188,35 @@ export {
   sequencia,
   validarConfigSemana,
 } from './semana.ts';
+export {
+  type BancoDoSubprojeto,
+  type CardDoHoje,
+  type ConfigSubprojetos,
+  type ConversoesDeBackup,
+  type DescricaoSubprojeto,
+  type EstadoSaude,
+  type ExecutorDoSubprojeto,
+  IDS_SUBPROJETO,
+  type IdSubprojeto,
+  INTERVALO_MINIMO_SEGUNDO_PLANO,
+  idDaSugestao,
+  lerConfigSubprojetos,
+  ligarSubprojeto,
+  MAX_CARDS_POR_SUBPROJETO,
+  MAX_SUGESTOES_POR_SUBPROJETO,
+  MAX_SUGESTOES_VISTAS,
+  type ModuloSubprojeto,
+  marcarVista,
+  PODE_COMPARTILHAR,
+  problemasDoModulo,
+  type Saude,
+  SUBPROJETOS_PADRAO,
+  type Subprojeto,
+  sugestoesPendentes,
+  type TarefaEmSegundoPlano,
+  type TarefaSugerida,
+  type ValorDoBanco,
+} from './subprojetos.ts';
 export type { Concluida, NovaTarefa, RepositorioTarefas, TarefaResumo, TarefasDoDia } from './tarefas.ts';
 export {
   ANTI_FARM_MAX,

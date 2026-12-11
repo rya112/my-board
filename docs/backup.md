@@ -51,6 +51,8 @@ O arquivo é um JSON em UTF-8:
 }
 ```
 
+Com algum [subprojeto](subprojetos.md) ligado, o JSON ganha também `"subprojetos": { "finance": { "esquema": 1, "tabelas": { … } } }`, um bloco por subprojeto ligado, cada um com o esquema do banco dele. Sem nenhum ligado, a chave não aparece.
+
 `esquema` é o `PRAGMA user_version` do banco que gerou o backup. Cada tabela vem como uma lista de linhas, com os nomes de coluna do banco ([migrações](../packages/app/src/banco/migracoes.ts)) e valores texto, número ou nulo.
 
 Dá para abrir um backup fora do app com qualquer biblioteca que tenha PBKDF2 e AES-GCM: o código de referência é [`packages/core/src/backup.ts`](../packages/core/src/backup.ts), que usa só a Web Crypto.
@@ -58,7 +60,7 @@ Dá para abrir um backup fora do app com qualquer biblioteca que tenha PBKDF2 e 
 ## Compatibilidade
 
 - **`versao`** é a do envelope (cabeçalho e cifra). Um app mais antigo recusa versão maior, pedindo para atualizar. Um app novo continua abrindo as versões antigas.
-- **`esquema`** é a do conteúdo. O app restaura backups do seu esquema e dos anteriores, convertidos passo a passo (`converterBackup`, em [`migracoes.ts`](../packages/app/src/banco/migracoes.ts)). Backup de esquema mais novo é recusado, pedindo para atualizar o app.
+- **`esquema`** é a do conteúdo. O app restaura backups do seu esquema e dos anteriores, convertidos passo a passo (`converterBackup`, em [`migracoes.ts`](../packages/app/src/banco/migracoes.ts)). Backup de esquema mais novo é recusado, pedindo para atualizar o app. Cada bloco de subprojeto segue a mesma regra com o esquema do banco dele, e um bloco de subprojeto que o app não tem também faz o backup ser recusado ([subprojetos](subprojetos.md#backup)).
 
 | Esquema | O que mudou | Backup anterior, ao restaurar |
 |---|---|---|

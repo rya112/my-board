@@ -57,7 +57,7 @@ export interface Acoes {
 }
 
 /** "amanhã", "ter 08/12"… Só para datas diferentes de hoje. */
-function rotuloData(prazo: string, dia: string): string {
+export function rotuloData(prazo: string, dia: string): string {
   return prazo === somarDias(dia, 1) ? 'amanhã' : diaCurto(prazo);
 }
 

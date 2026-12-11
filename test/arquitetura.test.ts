@@ -3,13 +3,17 @@ import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Quem pode depender de quem. `core` não depende de ninguém; só o `app` monta tudo.
- * Subprojetos (finance, trip) entram aqui dependendo só de `core`.
+ * Quem pode depender de quem. `core` não depende de ninguém; só o `app` monta tudo. Os
+ * subprojetos (#18) dependem só de `core`: um não importa o outro, e nenhum importa o app.
+ * A conversa com o app é pela interface `Subprojeto` de `core` (docs/subprojetos.md).
  */
 const PERMITIDO: Record<string, readonly string[]> = {
   core: [],
-  app: ['core'],
+  finance: ['core'],
+  trip: ['core'],
+  app: ['core', 'finance', 'trip'],
 };
+const SUBPROJETOS = ['finance', 'trip'];
 
 const RAIZ = resolve(import.meta.dirname, '..');
 const PACOTES = join(RAIZ, 'packages');
@@ -31,7 +35,13 @@ function importacoes(arquivo: string): string[] {
 
 describe('arquitetura', () => {
   it('todo pacote tem regra de dependência', () => {
-    expect([...pacotes].sort()).toEqual(Object.keys(PERMITIDO).sort());
+    expect(pacotes.filter((p) => !(p in PERMITIDO))).toEqual([]);
+    expect(pacotes).toContain('core');
+    expect(pacotes).toContain('app');
+  });
+
+  it('subprojeto não depende de outro subprojeto nem do app', () => {
+    for (const s of SUBPROJETOS) expect(PERMITIDO[s]).toEqual(['core']);
   });
 
   for (const pacote of pacotes) {

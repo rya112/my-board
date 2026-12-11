@@ -19,6 +19,7 @@
 # 6g. a tela Progresso abre (a migração 4 rodou: a lista de resgates lê a coluna nova) e
 #     grava uma recompensa na loja;
 # 6h. a tela Missões marca uma missão (a migração 5 rodou: a coluna missao_id existe);
+# 6i. a tela Subprojetos abre, sem nenhum nesta versão, e o link não aparece na tela Hoje;
 # 7. com um segundo APK (release), instala do zero e confere que a tela Hoje abre e que o
 #    app não é depurável.
 set -euo pipefail
@@ -424,6 +425,14 @@ js "([...document.querySelectorAll('.missao')].find((b) => b.textContent.include
   falhar "Missão Pós 5/5 não encontrada."
 esperar 'Missão cumprida: Pós 5/5' || falhar "A missão não foi marcada."
 echo "Missões: $(grep -o '[0-9]* de [0-9]* missões da semana' emulador/texto.txt)."
+
+# Subprojetos (#18): ainda nenhum; a tela abre e a Hoje não mostra o link.
+js 'location.hash = "#subprojetos"' >/dev/null || falhar "Não deu para abrir a tela Subprojetos."
+esperar 'Nenhum subprojeto nesta versão.' || falhar "A tela Subprojetos não abriu."
+js 'location.hash = "#hoje"' >/dev/null || falhar "Não deu para voltar para a tela Hoje."
+esperar 'Diagnóstico' || falhar "A tela Hoje não voltou."
+if grep -q 'Subprojetos' emulador/texto.txt; then falhar "O link Subprojetos apareceu sem nenhum subprojeto."; fi
+echo "Subprojetos: nenhum nesta versão."
 
 if [ -n "$apk_release" ]; then
   # Outra assinatura: o Android só aceita por cima depois de desinstalar.

@@ -47,7 +47,7 @@ packages/core   domínio puro: tarefas, datas, captura, regras de XP (sem I/O)
 packages/app    o app (Preact + Vite; Android com Capacitor)
 ```
 
-Regras de dependência, conferidas por `test/arquitetura.test.ts`: `core` não depende de nada; o `app` junta tudo.
+Regras de dependência, conferidas por `test/arquitetura.test.ts`: `core` não depende de nada; o `app` junta tudo. Finanças (ex-Jatobá) e viagens (ex-Partiu) entram como subprojetos, em `packages/finance` e `packages/trip`, dependendo só de `core` ([docs/subprojetos.md](docs/subprojetos.md)).
 
 ## Desenvolvimento
 

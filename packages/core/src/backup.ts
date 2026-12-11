@@ -28,6 +28,17 @@ export interface ConteudoBackup {
   /** Instante ISO 8601 (UTC). */
   readonly exportadoEm: string;
   readonly tabelas: Readonly<Record<string, readonly LinhaBackup[]>>;
+  /**
+   * Um bloco por subprojeto ligado (#18), cada um com o esquema do próprio banco. Ausente nos
+   * backups de antes dos subprojetos e quando nenhum está ligado.
+   */
+  readonly subprojetos?: Readonly<Record<string, BlocoBackup>>;
+}
+
+/** As tabelas de um banco, linha a linha, com a versão dele. */
+export interface BlocoBackup {
+  readonly esquema: number;
+  readonly tabelas: Readonly<Record<string, readonly LinhaBackup[]>>;
 }
 
 export type MotivoErroBackup = 'formato' | 'versao' | 'senha';
@@ -109,8 +120,20 @@ export function validarConteudo(x: unknown): ConteudoBackup {
   if (!ehObjeto(x) || x.app !== 'my-board' || !Number.isInteger(x.esquema) || typeof x.exportadoEm !== 'string') {
     throw new ErroBackup('formato', NAO_E_BACKUP);
   }
-  if (!ehObjeto(x.tabelas)) throw new ErroBackup('formato', NAO_E_BACKUP);
-  for (const linhas of Object.values(x.tabelas)) {
+  validarTabelas(x.tabelas);
+  if (x.subprojetos !== undefined) {
+    if (!ehObjeto(x.subprojetos)) throw new ErroBackup('formato', NAO_E_BACKUP);
+    for (const bloco of Object.values(x.subprojetos)) {
+      if (!ehObjeto(bloco) || !Number.isInteger(bloco.esquema)) throw new ErroBackup('formato', NAO_E_BACKUP);
+      validarTabelas(bloco.tabelas);
+    }
+  }
+  return x as unknown as ConteudoBackup;
+}
+
+function validarTabelas(tabelas: unknown): void {
+  if (!ehObjeto(tabelas)) throw new ErroBackup('formato', NAO_E_BACKUP);
+  for (const linhas of Object.values(tabelas)) {
     if (!Array.isArray(linhas)) throw new ErroBackup('formato', NAO_E_BACKUP);
     for (const linha of linhas) {
       if (!ehObjeto(linha)) throw new ErroBackup('formato', NAO_E_BACKUP);
@@ -119,7 +142,6 @@ export function validarConteudo(x: unknown): ConteudoBackup {
       }
     }
   }
-  return x as unknown as ConteudoBackup;
 }
 
 // ---- cifrar e abrir ----

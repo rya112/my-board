@@ -21,7 +21,9 @@ import { Progresso } from './Progresso.tsx';
 import { Rotina } from './Rotina.tsx';
 import { type ResultadoRotina, rotinaDeExemplo, rotinaDoAparelho, sincronizarRotina, somarRodadas } from './rotina.ts';
 import { Semana } from './Semana.tsx';
+import { Subprojetos } from './Subprojetos.tsx';
 import { avisoDeDomingo, feriasDoAparelho } from './semana.ts';
+import { criarSubprojetos, type Subprojetos as GerenciadorSubprojetos, nomeDoBanco } from './subprojetos.ts';
 import { Xp } from './Xp.tsx';
 import './estilo.css';
 
@@ -50,6 +52,8 @@ interface Abertos {
   readonly permissoes: Permissoes | null;
   /** Sincroniza agora (ou espera a que já está rodando) e diz como ficou. */
   readonly sincronizarRotina: () => Promise<ResultadoRotina | null>;
+  /** Os subprojetos (#18); sem nenhum disponível, a tela Hoje fica igual. */
+  readonly subprojetos: GerenciadorSubprojetos;
 }
 
 type Coalescer = typeof import('./avisos/reagendar.ts').coalescer;
@@ -96,18 +100,24 @@ async function abrirDados(): Promise<Abertos> {
     const { coalescer, comReagendamento, MUDAM_ROTINA } = await import('./avisos/reagendar.ts');
     const dados = dadosEmMemoria(diaDeHoje, tarefasDeExemplo(diaDeHoje()));
     const rotina = rotinaSincronizada(dados, coalescer);
-    return {
-      dados: comReagendamento(dados, () => void rotina.disparar(), MUDAM_ROTINA),
-      permissoes: null,
-      sincronizarRotina: rotina.sincronizar,
-    };
+    const final = comReagendamento(dados, () => void rotina.disparar(), MUDAM_ROTINA);
+    // No navegador, configuração em memória e nenhum banco: os subprojetos rodam só no aparelho.
+    const memoria = new Map<string, unknown>();
+    const subprojetos = criarSubprojetos({
+      configuracoes: { ler: async (c) => memoria.get(c), gravar: async (c, v) => void memoria.set(c, v) },
+      abrirBanco: async () => {
+        throw new Error('No navegador, os subprojetos não têm banco.');
+      },
+      confirmar: (p, origem) => final.confirmar(p, origem),
+    });
+    return { dados: final, permissoes: null, sincronizarRotina: rotina.sincronizar, subprojetos };
   }
   const [
     { abrirBancoDoAparelho },
     { criarRepositorioTarefas },
     { criarRepositorioIdeias },
     { criarRepositorioConfiguracoes },
-    { exportarBanco, restaurarBanco },
+    { exportarComSubprojetos, restaurarComSubprojetos },
     { repositorioXp },
     { repositorioSemanas },
   ] = await Promise.all([
@@ -125,12 +135,27 @@ async function abrirDados(): Promise<Abertos> {
   ]);
   const banco = await abrirBancoDoAparelho();
   const relogio = { agora: () => new Date(), dia: diaDeHoje };
+  const configuracoes = criarRepositorioConfiguracoes(banco, relogio);
+  // Quem cria a tarefa de uma sugestão é o `dados` final, com o reagendamento dos avisos.
+  let final: Dados | null = null;
+  const subprojetos = criarSubprojetos({
+    configuracoes,
+    abrirBanco: (id, migracoes) => abrirBancoDoAparelho(nomeDoBanco(id), migracoes),
+    confirmar: (p, origem) => {
+      if (!final) throw new Error('O app ainda está abrindo.');
+      return final.confirmar(p, origem);
+    },
+  });
   const dados = dadosDoRepositorio(
     {
       tarefas: criarRepositorioTarefas(banco, relogio),
       ideias: criarRepositorioIdeias(banco, relogio),
-      configuracoes: criarRepositorioConfiguracoes(banco, relogio),
-      backup: { exportar: () => exportarBanco(banco, new Date()), restaurar: (c) => restaurarBanco(banco, c) },
+      configuracoes,
+      // O backup leva um bloco por subprojeto ligado; a restauração, todos os blocos do arquivo.
+      backup: {
+        exportar: async () => exportarComSubprojetos(banco, new Date(), await subprojetos.paraExportar()),
+        restaurar: async (c) => restaurarComSubprojetos(banco, c, await subprojetos.paraRestaurar(Object.keys(c.subprojetos ?? {}))),
+      },
       xp: repositorioXp(banco, relogio),
       semanas: repositorioSemanas(banco),
     },
@@ -155,14 +180,16 @@ async function abrirDados(): Promise<Abertos> {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void rotina.disparar();
   });
+  final = comReagendamento(
+    comReagendamento(dados, () => void disparar()),
+    () => void rotina.disparar(),
+    MUDAM_ROTINA,
+  );
   return {
-    dados: comReagendamento(
-      comReagendamento(dados, () => void disparar()),
-      () => void rotina.disparar(),
-      MUDAM_ROTINA,
-    ),
+    dados: final,
     permissoes: { ver: aparelho.permissaoDosAvisos, pedir: aparelho.pedirPermissaoDosAvisos },
     sincronizarRotina: rotina.sincronizar,
+    subprojetos,
   };
 }
 
@@ -252,6 +279,7 @@ function Raiz() {
   }
   if (rota === '#backup') return <Backup dados={dados} />;
   if (rota === '#ia') return <Ia dados={dados} ia={ia} />;
+  if (rota === '#subprojetos' && abertos) return <Subprojetos subprojetos={abertos.subprojetos} />;
   return (
     <App
       dados={dados}
@@ -260,6 +288,7 @@ function Raiz() {
       compartilhadoUsado={() => setCompartilhado(null)}
       notificacao={notificacao}
       {...(agendaDoDia ? { agendaDoDia } : {})}
+      {...(abertos ? { subprojetos: abertos.subprojetos } : {})}
     />
   );
 }
