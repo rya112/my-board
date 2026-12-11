@@ -3,6 +3,33 @@
  * o módulo (docs/subprojetos.md).
  */
 export {
+  apagarCategoria,
+  apagarRegra,
+  criarCategoria,
+  criarRegra,
+  type DetalheDaRegra,
+  type EntradaDeRegra,
+  editarCategoria,
+  editarRegra,
+  type InfoDaConta,
+  listarContas,
+  listarDetalhesDasRegras,
+  listarUsoDasCategorias,
+  renomearConta,
+  type UsoDaCategoria,
+} from './ajustes.ts';
+export {
+  type Assinatura,
+  type Cobranca,
+  chaveDoEstabelecimento,
+  desfazerIgnorarAssinatura,
+  detectarAssinaturas,
+  ignorarAssinatura,
+  type ListaDeAssinaturas,
+  listarAssinaturas,
+  mesmoDiaNoMesSeguinte,
+} from './assinaturas.ts';
+export {
   aprovarSugestoes,
   categoriasPorNome,
   categorizar,
@@ -47,6 +74,28 @@ export {
   type ResumoDoExtrato,
   sha256,
 } from './importacao.ts';
+export { type DetalheDoLancamento, lerLancamento, reabrirRevisao } from './lancamento.ts';
+export { lerMes, listarMeses, type ResumoDoMes, resumoDoMes, somarMeses, type TotalDaCategoria } from './mes.ts';
+export {
+  apagarMeta,
+  apagarMovimento,
+  arquivarMeta,
+  calcularProgresso,
+  criarMeta,
+  ErroMeta,
+  editarMeta,
+  type LancamentoDeInvestimento,
+  lerPrazo,
+  lerValor,
+  ligarLancamento,
+  listarInvestimentosSemMeta,
+  listarMetas,
+  listarMovimentos,
+  type MovimentoMeta,
+  type ProgressoMeta,
+  registrarMovimento,
+  type SituacaoMeta,
+} from './metas.ts';
 export { MIGRACOES } from './migracoes.ts';
 export { dataOfx, decodificarOfx, ErroOfx, lerOfx, parcelaDoTexto } from './ofx.ts';
 export {
