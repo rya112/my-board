@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.1",
-    "@capacitor/android": "^9.1.1",
+    "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.1.1",
     "@capacitor/local-notifications": "^9.0.0",
     "@my-board/core": "*",
