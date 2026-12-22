@@ -19,8 +19,8 @@
     "preact": "^11.3.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.1.1",
+    "@capacitor/cli": "^9.2.0",
     "@preact/preset-vite": "^2.10.6",
-    "vite": "^8.4.2"
+    "vite": "^8.4.4"
   }
 }
