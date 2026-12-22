@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Painel pessoal da vida num app Android local-first: tarefas, rotina e agenda, com gamificação configurável. Sem servidor.",
+  "description": "Today's Google calendar and tasks in a read-only Android app. No server.",
   "license": "MIT",
   "engines": {
     "node": ">=26"

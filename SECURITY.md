@@ -12,7 +12,7 @@ Ajuda incluir:
 - os passos para reproduzir, com a versão do app (rodapé da tela Hoje) e do Android;
 - se você já sabe, onde está no código.
 
-Não mande backups, senhas, chaves de API nem dados pessoais reais. Se precisar de um exemplo, crie um com dados inventados.
+Não mande senhas, tokens nem dados pessoais reais. Se precisar de um exemplo, crie um com dados inventados.
 
 ## O que esperar
 
@@ -29,14 +29,12 @@ Só a versão mais nova em [Releases](https://github.com/rya112/my-board/release
 
 Interessam principalmente:
 
-- dados que saem do aparelho sem a pessoa pedir (o que pode sair está em [docs/arquitetura.md](docs/arquitetura.md#o-que-sai-do-aparelho));
-- o backup: ler, alterar sem ser percebido ou abrir sem a senha ([docs/backup.md](docs/backup.md));
-- a chave da IA: vazamento fora do Android Keystore, ou envio para outro destino que não `api.anthropic.com` ([docs/ia.md](docs/ia.md));
+- dados que saem do aparelho sem a pessoa pedir (o que pode sair está em [docs/architecture.md](docs/architecture.md#o-que-sai-do-aparelho));
+- o acesso ao Google: vazamento do token, envio para outro destino que não o Google, ou permissão além da leitura ([docs/google-tasks.md](docs/google-tasks.md));
 - outro app do celular conseguir ler ou mudar os dados do My Board;
 - o APK publicado: assinatura, checksum, ou a cadeia de build e release ([docs/release.md](docs/release.md)).
 
 Ficam de fora:
 
-- ataques que exigem o celular desbloqueado com acesso de root (veja os limites em [docs/arquitetura.md](docs/arquitetura.md#banco-do-aparelho));
-- falhas do Android, do WebView ou das bibliotecas, que devem ir para quem as mantém (mas avise se o My Board usa uma versão afetada);
-- senha de backup fraca escolhida pela própria pessoa.
+- ataques que exigem o celular desbloqueado com acesso de root;
+- falhas do Android, do WebView ou das bibliotecas, que devem ir para quem as mantém (mas avise se o My Board usa uma versão afetada).

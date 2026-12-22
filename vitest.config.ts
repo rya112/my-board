@@ -3,9 +3,9 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['test/**/*.test.ts', 'packages/*/test/**/*.test.ts'],
-    // O cache de módulos em disco do Vitest 5 quebrava rodadas locais logo depois de editar
-    // arquivos ("Cannot read properties of undefined (reading 'config')"). Sem ele, cada
-    // rodada transforma tudo de novo, o que aqui leva poucos segundos.
+    // Vitest 5's on-disk module cache broke local runs right after editing files ("Cannot read
+    // properties of undefined (reading 'config')"). Without it, each run transforms everything
+    // again, which takes a few seconds here.
     fsModuleCache: false,
   },
 });

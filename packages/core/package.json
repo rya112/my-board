@@ -3,15 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Domínio puro: tarefas, rotinas e regras de XP. Sem I/O.",
+  "description": "Pure domain: dates, calendar, tasks and reminders. No I/O.",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
-  },
-  "dependencies": {
-    "yaml": "^2.9.1"
   }
 }

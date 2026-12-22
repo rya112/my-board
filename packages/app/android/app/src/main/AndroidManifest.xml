@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
         android:allowBackup="false"
@@ -26,43 +25,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- "Compartilhar" texto de outro app abre a captura (#37). -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
-
         </activity>
-
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths"></meta-data>
-        </provider>
     </application>
 
     <!--
-      Internet só para a captura com IA (#41), que vem desligada: quem fala com a rede é o
-      IaPlugin, e só com api.anthropic.com. O WebView continua sem rede (CSP connect-src 'self'
-      no index.html), e o tráfego sem criptografia é proibido (network_security_config).
+      Internet only to read the Google tasks, and only after the person links the account:
+      GoogleTasksPlugin does the talking, and only to Google. The WebView stays without network
+      (CSP connect-src 'self' in index.html), and unencrypted traffic is forbidden
+      (network_security_config).
     -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!--
-      Agenda (#11): leitura, pedida só quando a pessoa liga a agenda. Os eventos não saem do
-      aparelho nem são gravados pelo app.
-      Rotina (#12): escrita, pedida só quando a pessoa liga a rotina. O app escreve só no
-      calendário "Rotina", que ele mesmo cria numa conta local (CalendarioPlugin.java).
+      Calendar (#11): read-only, requested only when the person turns the calendar on. Events do
+      not leave the device and are not stored by the app. There is no write permission.
     -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
-    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
-
-    <!-- O plugin de SQLite traz permissões de biometria para um recurso que o app não usa. -->
-    <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
-    <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
 </manifest>
