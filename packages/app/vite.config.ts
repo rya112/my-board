@@ -2,12 +2,12 @@ import preact from '@preact/preset-vite';
 import { defineConfig } from 'vite';
 
 /**
- * Qual build está instalado, para conferir no rodapé: "v1.2.0" nas versões publicadas,
- * "PR #45 · 0ac8aea" no CI, "local" fora dele.
+ * Which build is installed, to check in the footer: "v1.2.0" in published versions,
+ * "PR #45 · 0ac8aea" in CI, "local" elsewhere.
  */
-function identificacao(): string {
-  const versao = process.env.MYBOARD_VERSAO;
-  if (versao) return `v${versao}`;
+function buildLabel(): string {
+  const version = process.env.MYBOARD_VERSION;
+  if (version) return `v${version}`;
   const commit = process.env.MYBOARD_COMMIT?.slice(0, 7);
   if (!commit) return 'local';
   const pr = process.env.MYBOARD_PR;
@@ -16,7 +16,7 @@ function identificacao(): string {
 
 export default defineConfig({
   plugins: [preact()],
-  define: { __BUILD__: JSON.stringify(identificacao()) },
+  define: { __BUILD__: JSON.stringify(buildLabel()) },
   base: './',
   build: { outDir: 'dist', emptyOutDir: true },
 });

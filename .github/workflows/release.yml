@@ -1,10 +1,10 @@
-# Publica uma versão assinada no GitHub Releases quando uma tag vX.Y.Z é enviada (#40).
+# Publishes a signed version on GitHub Releases when a vX.Y.Z tag is pushed (#40).
 #
-# - A chave de assinatura só existe como segredo do ambiente "release", que pede aprovação
-#   e aceita só tags v*. Ela vive num arquivo temporário e é apagada logo depois de assinar.
-# - Recusa assinar se o certificado não for o de .github/certificado-release.sha256.
-# - Sem cache de npm nem de Gradle: o APK publicado é compilado do zero.
-# Passo a passo e como conferir o APK: docs/release.md.
+# - The signing key only exists as a secret of the "release" environment, which requires
+#   approval and only accepts v* tags. It lives in a temporary file, deleted right after signing.
+# - Refuses to publish if the certificate is not the one in .github/release-certificate.sha256.
+# - No npm or Gradle cache: the published APK is built from scratch.
+# Step by step and how to check the APK: docs/release.md.
 
 name: release
 
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   apk:
-    name: APK assinado
+    name: signed APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: release
@@ -33,25 +33,25 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: tag e versão
-        id: versao
+      - name: tag and version
+        id: version
         env:
           TAG: ${{ github.ref_name }}
         run: |
           set -eu
           if ! [[ "$TAG" =~ ^v([0-9]+)\.([0-9]{1,2})\.([0-9]{1,2})$ ]]; then
-            echo "A tag precisa ser vX.Y.Z (Y e Z até 99): $TAG"; exit 1
+            echo "The tag must be vX.Y.Z (Y and Z up to 99): $TAG"; exit 1
           fi
-          maior="${BASH_REMATCH[1]}"; menor="${BASH_REMATCH[2]}"; correcao="${BASH_REMATCH[3]}"
-          codigo=$((10#$maior * 10000 + 10#$menor * 100 + 10#$correcao))
-          [ "$codigo" -ge 1 ] || { echo "versionCode precisa ser pelo menos 1"; exit 1; }
+          major="${BASH_REMATCH[1]}"; minor="${BASH_REMATCH[2]}"; patch="${BASH_REMATCH[3]}"
+          code=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
+          [ "$code" -ge 1 ] || { echo "versionCode must be at least 1"; exit 1; }
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "A tag precisa apontar para um commit que já está na main."; exit 1
+            echo "The tag must point to a commit that is already on main."; exit 1
           fi
-          [ -s .github/certificado-release.sha256 ] || { echo "Falta .github/certificado-release.sha256 (docs/release.md)."; exit 1; }
+          [ -s .github/release-certificate.sha256 ] || { echo "Missing .github/release-certificate.sha256 (docs/release.md)."; exit 1; }
           {
-            echo "nome=${TAG#v}"
-            echo "codigo=$codigo"
+            echo "name=${TAG#v}"
+            echo "code=$code"
           } >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -61,7 +61,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # Também valida o checksum do gradle-wrapper.jar.
+      # Also validates the checksum of gradle-wrapper.jar.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-disabled: true
@@ -74,63 +74,64 @@ jobs:
       - name: build web + cap sync
         run: npm run android:sync --workspace @my-board/app
         env:
-          MYBOARD_VERSAO: ${{ steps.versao.outputs.nome }}
-      - name: APK de release (sem assinatura)
+          MYBOARD_VERSION: ${{ steps.version.outputs.name }}
+      - name: release APK (unsigned)
         working-directory: packages/app/android
         env:
-          NOME: ${{ steps.versao.outputs.nome }}
-          CODIGO: ${{ steps.versao.outputs.codigo }}
-        run: ./gradlew assembleRelease --no-daemon -PmyboardVersionCode="$CODIGO" -PmyboardVersionName="$NOME"
+          NAME: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: ./gradlew assembleRelease --no-daemon -PmyboardVersionCode="$CODE" -PmyboardVersionName="$NAME"
 
-      - name: assina
+      - name: sign
         env:
           MYBOARD_KEYSTORE_B64: ${{ secrets.MYBOARD_KEYSTORE_B64 }}
-          MYBOARD_KEYSTORE_SENHA: ${{ secrets.MYBOARD_KEYSTORE_SENHA }}
-          NOME: ${{ steps.versao.outputs.nome }}
+          # The secret keeps the name it was registered with.
+          MYBOARD_KEYSTORE_PASSWORD: ${{ secrets.MYBOARD_KEYSTORE_SENHA }}
+          NAME: ${{ steps.version.outputs.name }}
         run: |
           set -eu
-          [ -n "$MYBOARD_KEYSTORE_B64" ] || { echo "Falta o segredo MYBOARD_KEYSTORE_B64 no ambiente release."; exit 1; }
+          [ -n "$MYBOARD_KEYSTORE_B64" ] || { echo "Missing secret MYBOARD_KEYSTORE_B64 in the release environment."; exit 1; }
           keystore="$RUNNER_TEMP/release.p12"
           trap 'rm -f "$keystore"' EXIT
           base64 -d <<<"$MYBOARD_KEYSTORE_B64" > "$keystore"
-          mkdir -p saida
-          digital="$(./packages/app/scripts/assinar-apk.sh \
+          mkdir -p output
+          fingerprint="$(./packages/app/scripts/sign-apk.sh \
             packages/app/android/app/build/outputs/apk/release/app-release-unsigned.apk \
-            "$keystore" "saida/my-board-$NOME.apk")"
-          esperada="$(tr -d '[:space:]' < .github/certificado-release.sha256)"
-          if [ "$digital" != "$esperada" ]; then
-            echo "O certificado ($digital) não é o de .github/certificado-release.sha256 ($esperada)."
+            "$keystore" "output/my-board-$NAME.apk")"
+          expected="$(tr -d '[:space:]' < .github/release-certificate.sha256)"
+          if [ "$fingerprint" != "$expected" ]; then
+            echo "The certificate ($fingerprint) is not the one in .github/release-certificate.sha256 ($expected)."
             exit 1
           fi
-          echo "certificado: $digital"
+          echo "certificate: $fingerprint"
 
-      - name: confere o APK
+      - name: check the APK
         env:
-          NOME: ${{ steps.versao.outputs.nome }}
-        run: ./packages/app/scripts/conferir-apk.sh "saida/my-board-$NOME.apk" release
+          NAME: ${{ steps.version.outputs.name }}
+        run: ./packages/app/scripts/check-apk.sh "output/my-board-$NAME.apk" release
 
-      - name: publica
+      - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          NOME: ${{ steps.versao.outputs.nome }}
+          NAME: ${{ steps.version.outputs.name }}
         run: |
           set -eu
-          cd saida
-          apk="my-board-$NOME.apk"
+          cd output
+          apk="my-board-$NAME.apk"
           sha256sum "$apk" > "$apk.sha256"
-          soma="$(cut -d' ' -f1 "$apk.sha256")"
-          digital="$(tr -d '[:space:]' < ../.github/certificado-release.sha256)"
-          gerado="$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body)"
-          cat > notas.md <<EOF
+          checksum="$(cut -d' ' -f1 "$apk.sha256")"
+          fingerprint="$(tr -d '[:space:]' < ../.github/release-certificate.sha256)"
+          generated="$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$TAG" --jq .body)"
+          cat > notes.md <<EOF
           ## Conferir antes de instalar
 
-          - SHA-256 do APK: \`$soma\`
-          - SHA-256 do certificado de assinatura: \`$digital\`
+          - SHA-256 do APK: \`$checksum\`
+          - SHA-256 do certificado de assinatura: \`$fingerprint\`
 
           Como conferir os dois: [docs/release.md](https://github.com/$GITHUB_REPOSITORY/blob/$TAG/docs/release.md#conferir-o-apk).
 
-          $gerado
+          $generated
           EOF
           gh release create "$TAG" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
-            --title "My Board $NOME" --notes-file notas.md --verify-tag
+            --title "My Board $NAME" --notes-file notes.md --verify-tag

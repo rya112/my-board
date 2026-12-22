@@ -2,7 +2,7 @@
 
 Obrigado pelo interesse. O My Board é um projeto independente feito no Brasil, com um rumo bem definido. Por isso, **comece por uma issue**: conte o que quer mudar antes de escrever o código, para não gastar seu tempo num PR que não vai entrar.
 
-- **Erro:** abra uma [issue](https://github.com/rya112/my-board/issues) com os passos, a versão do app (rodapé da tela Hoje) e o modelo do celular. Não anexe backups nem dados reais.
+- **Erro:** abra uma [issue](https://github.com/rya112/my-board/issues) com os passos, a versão do app (rodapé da tela Hoje) e o modelo do celular. Não anexe dados reais.
 - **Ideia:** abra uma issue explicando o problema que ela resolve. O plano está nos [milestones](https://github.com/rya112/my-board/milestones).
 - **Falha de segurança:** não abra issue. Siga o [SECURITY.md](SECURITY.md).
 
@@ -12,11 +12,10 @@ Ao participar, você concorda com o [código de conduta](CODE_OF_CONDUCT.md).
 
 Estes limites fazem parte do projeto e não estão em discussão:
 
-- **Nada de rastreamento:** analytics, telemetria, SDK de terceiros, anúncios, cookies.
-- **Nada de servidor nem conta.** Os dados ficam no aparelho (veja [docs/arquitetura.md](docs/arquitetura.md)).
-- **Nenhuma conexão nova sem a pessoa ligar.** Hoje a única é a da captura com IA, opcional. Uma conexão nova precisa de uma issue própria e de entrar na tabela "O que sai do aparelho".
-- **Nenhuma ação da IA sem confirmação**, e nada de "sempre permitir".
-- **Gamificação que pune.** Atraso nunca tira pontos.
+- **Nada de rastreamento:** analytics, telemetria, anúncios, cookies.
+- **Nada de escrever na agenda ou nas tarefas.** O app só lê.
+- **Nada de servidor nem conta do My Board** (veja [docs/architecture.md](docs/architecture.md)).
+- **Nenhuma conexão nova sem a pessoa ligar.** Hoje a única é a leitura das tarefas do Google, opcional. Uma conexão nova precisa de uma issue própria e de entrar na tabela "O que sai do aparelho".
 
 ## Preparar o ambiente
 
@@ -27,7 +26,7 @@ npm ci
 npm run dev -w @my-board/app   # o app no navegador, com dados de exemplo
 ```
 
-No navegador, o app roda com dados em memória e uma agenda de exemplo; as partes nativas (avisos, calendário, IA, arquivos) só funcionam no Android.
+No navegador, o app roda com uma agenda e tarefas de exemplo; as partes nativas (avisos, calendário, Google) só funcionam no Android.
 
 ## Antes de abrir o PR
 
@@ -42,15 +41,14 @@ O CI roda tudo isso, gera o APK de teste e faz um teste de fumaça no emulador A
 
 ## Como o código é organizado
 
-- `packages/core`: regras puras (datas, captura, XP, semana, missões…), sem I/O. Não depende de nada. Regras novas entram aqui, com teste em `packages/core/test`.
-- `packages/app`: telas (Preact), banco (SQLite), avisos e plugins nativos. Testes em `packages/app/test`; o banco roda nos testes sobre o `node:sqlite`.
-- `test/arquitetura.test.ts` confere as regras de dependência entre os pacotes.
-
-Mudou o banco? Crie uma migração nova em `packages/app/src/banco/migracoes.ts` (nunca altere uma que já existe) e atualize o formato do backup em [docs/backup.md](docs/backup.md). Backups antigos precisam continuar restaurando.
+- `packages/core`: regras puras (datas, agenda, tarefas, avisos), sem I/O. Não depende de nada. Regras novas entram aqui, com teste em `packages/core/test`.
+- `packages/app`: telas (Preact), avisos e plugins nativos. Testes em `packages/app/test`.
+- `test/architecture.test.ts` confere as regras de dependência entre os pacotes.
 
 ## Estilo
 
-- **Português** no código (nomes de funções, variáveis, telas), nos commits, nas issues e na documentação. Termos técnicos sem tradução boa ficam em inglês.
+- **Inglês** no código: nomes de arquivos, funções e variáveis, comentários, testes, scripts e CI.
+- **Português** na documentação, nos textos que aparecem no app, nas issues, nos commits e nos PRs.
 - Textos da tela curtos e diretos, sem jargão. Pense em quem não é de TI.
 - Acessibilidade: botões com nome para o leitor de tela, contraste e alvos de toque grandes.
 - Mudou um comportamento? Atualize o doc da tela em [docs](docs).

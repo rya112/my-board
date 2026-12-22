@@ -1,0 +1,342 @@
+/* Light and dark colours, following the system theme. */
+:root {
+  --background: #ffffff;
+  --surface: #f1f1f4;
+  --text: #000000;
+  --muted: #8e8e93;
+  --accent: #2481cc;
+  --on-accent: #ffffff;
+  --danger: #d14e4e;
+  color-scheme: light dark;
+  /*
+   * Room for the system bars (clock and battery on top, navigation at the bottom). On Android,
+   * Capacitor injects --safe-area-inset-*; in the browser, the standard env() applies.
+   */
+  --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #17212b;
+    --surface: #232e3c;
+    --text: #f5f5f5;
+    --muted: #708499;
+    --accent: #5288c1;
+    --on-accent: #ffffff;
+    --danger: #ec3942;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font:
+    16px / 1.4 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: calc(16px + var(--inset-top)) calc(16px + var(--inset-right)) calc(24px + var(--inset-bottom)) calc(16px + var(--inset-left));
+}
+
+header {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+h2 {
+  margin: 20px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.error {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--danger);
+  font-size: 14px;
+}
+
+/* List */
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 4px 0 12px;
+}
+
+.row + .row {
+  border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.row .title {
+  flex: 1;
+  padding: 14px 6px;
+  overflow-wrap: anywhere;
+}
+
+input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+}
+
+/* Text buttons: 44px touch target, growing with the system font. */
+.primary,
+.secondary {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 8px;
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button.secondary {
+  background: var(--surface);
+  color: var(--text);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.time-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.time-field input {
+  flex: 1 1 10em;
+  width: auto;
+}
+
+.date {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.date.overdue {
+  color: var(--danger);
+}
+
+/* Sections that start closed (upcoming, undated) */
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary h2 {
+  display: inline-block;
+}
+
+details > summary h2::after {
+  content: " ▸";
+}
+
+details[open] > summary h2::after {
+  content: " ▾";
+}
+
+.footer {
+  margin-top: 32px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.footer a,
+a.back {
+  color: var(--muted);
+}
+
+a.back {
+  display: inline-block;
+  margin-bottom: 12px;
+}
+
+/* Settings screens */
+.settings {
+  display: grid;
+  gap: 8px;
+}
+
+.field-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.settings .primary {
+  margin-top: 12px;
+}
+
+.card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+/* Two cards in a row (explanation and status) do not touch. */
+.card + .card {
+  margin-top: 12px;
+}
+
+.card-text {
+  margin: 0;
+}
+
+.card h2 {
+  margin: 0;
+}
+
+.card-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+
+.battery-help {
+  margin-top: 24px;
+  font-size: 14px;
+}
+
+.battery-help > summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--accent);
+}
+
+.battery-help > summary::after {
+  content: " ▸";
+}
+
+.battery-help[open] > summary::after {
+  content: " ▾";
+}
+
+/* Calendar (#11) */
+.event-time {
+  flex: none;
+  min-width: 64px;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.problem {
+  margin: 8px 0;
+}
+
+.calendars {
+  border: 0;
+  padding: 0;
+  margin: 24px 0 0;
+}
+
+.calendars legend {
+  padding: 0;
+}
+
+.calendar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+
+.calendar-checkbox {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.calendar-color {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+/* Status line of the settings screens. */
+.message {
+  min-height: 1.4em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Today screen */
+.refresh {
+  margin-left: auto;
+}
+
+/* Link that looks like a button. */
+a.primary {
+  text-align: center;
+  text-decoration: none;
+}

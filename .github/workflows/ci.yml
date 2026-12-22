@@ -1,5 +1,5 @@
-# CI de todo PR e da main.
-# Actions fixadas por SHA de commit; permissões mínimas por job.
+# CI for every PR and for main.
+# Actions pinned by commit SHA; minimal permissions per job.
 
 name: ci
 
@@ -34,14 +34,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: o build normal não traz o SQLite do navegador (sql.js, só no modo e2e)
-        run: |
-          if grep -rl 'sqlite3_open' packages/app/dist; then
-            echo "o sql.js entrou no build normal"
-            exit 1
-          fi
 
   android:
+    # The branch protection of main requires a check with this exact name: rename both together.
     name: android (APK + emulador)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -57,66 +52,66 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      # Também valida o checksum do gradle-wrapper.jar.
+      # Also validates the checksum of gradle-wrapper.jar.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - run: npm ci --no-audit --no-fund
       - name: build web + cap sync
         run: npm run android:sync --workspace @my-board/app
         env:
-          # Aparece no rodapé do app, para saber qual APK está instalado.
+          # Shown in the app's footer, to know which APK is installed.
           MYBOARD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           MYBOARD_PR: ${{ github.event.pull_request.number }}
-      # Chave de depuração fixa (scripts/criar-chave-de-depuracao.sh): o APK de um PR instala
-      # por cima do anterior. Sem o segredo (Dependabot, forks), o Gradle gera uma chave nova.
-      - name: chave de depuração fixa
+      # Fixed debug key (scripts/create-debug-key.sh): one PR's APK installs over the previous
+      # one. Without the secret (Dependabot, forks), Gradle generates a new key.
+      - name: fixed debug key
         env:
           MYBOARD_DEBUG_KEYSTORE_B64: ${{ secrets.MYBOARD_DEBUG_KEYSTORE_B64 }}
         run: |
           set -eu
           if [ -z "$MYBOARD_DEBUG_KEYSTORE_B64" ]; then
-            echo "::warning::Sem MYBOARD_DEBUG_KEYSTORE_B64: este APK não instala por cima de outro APK de teste."
+            echo "::warning::No MYBOARD_DEBUG_KEYSTORE_B64: this APK does not install over another test APK."
             exit 0
           fi
           mkdir -p "$HOME/.android"
           base64 -d <<<"$MYBOARD_DEBUG_KEYSTORE_B64" > "$HOME/.android/debug.keystore"
-      - name: APK de depuração
+      - name: debug APK
         working-directory: packages/app/android
         run: ./gradlew assembleDebug --no-daemon
-      - name: manifesto do APK (sem biometria, sem backup na nuvem, rede só por HTTPS)
-        run: ./packages/app/scripts/conferir-apk.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk
-      # O mesmo build do workflow de release, assinado com uma chave descartável.
-      - name: APK de release com chave descartável
+      - name: APK manifest (only the expected permissions, no cloud backup, HTTPS only)
+        run: ./packages/app/scripts/check-apk.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk
+      # The same build as the release workflow, signed with a throwaway key.
+      - name: release APK
         working-directory: packages/app/android
         run: ./gradlew assembleRelease --no-daemon
-      - name: assina e confere o APK de release
+      - name: sign and check the release APK
         run: |
           set -eu
-          export MYBOARD_KEYSTORE_SENHA="$(openssl rand -hex 16)"
-          keytool -genkeypair -keystore "$RUNNER_TEMP/descartavel.p12" -storetype PKCS12 \
-            -storepass:env MYBOARD_KEYSTORE_SENHA -alias myboard -keyalg RSA -keysize 2048 \
-            -validity 1 -dname 'CN=descartavel'
-          digital="$(./packages/app/scripts/assinar-apk.sh \
+          export MYBOARD_KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.p12" -storetype PKCS12 \
+            -storepass:env MYBOARD_KEYSTORE_PASSWORD -alias myboard -keyalg RSA -keysize 2048 \
+            -validity 1 -dname 'CN=throwaway'
+          fingerprint="$(./packages/app/scripts/sign-apk.sh \
             packages/app/android/app/build/outputs/apk/release/app-release-unsigned.apk \
-            "$RUNNER_TEMP/descartavel.p12" "$RUNNER_TEMP/app-release.apk")"
-          # A mesma comparação do release.yml, com a impressão digital vista pelo keytool.
-          esperada="$(keytool -list -v -keystore "$RUNNER_TEMP/descartavel.p12" -storetype PKCS12 \
-            -storepass:env MYBOARD_KEYSTORE_SENHA -alias myboard |
+            "$RUNNER_TEMP/throwaway.p12" "$RUNNER_TEMP/app-release.apk")"
+          # The same comparison as release.yml, with the fingerprint as keytool sees it.
+          expected="$(keytool -list -v -keystore "$RUNNER_TEMP/throwaway.p12" -storetype PKCS12 \
+            -storepass:env MYBOARD_KEYSTORE_PASSWORD -alias myboard |
             sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')"
-          echo "certificado: $digital"
-          [ "$digital" = "$esperada" ] || { echo "apksigner ($digital) e keytool ($esperada) não batem"; exit 1; }
-          ./packages/app/scripts/conferir-apk.sh "$RUNNER_TEMP/app-release.apk" release
+          echo "certificate: $fingerprint"
+          [ "$fingerprint" = "$expected" ] || { echo "apksigner ($fingerprint) and keytool ($expected) do not match"; exit 1; }
+          ./packages/app/scripts/check-apk.sh "$RUNNER_TEMP/app-release.apk" release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: my-board-debug-apk
           path: packages/app/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-      - name: liga o KVM para o emulador
+      - name: enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: abre o app no emulador e confere a tela Hoje
+      - name: smoke test on the emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -124,12 +119,12 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./packages/app/scripts/fumaca-emulador.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk ${{ runner.temp }}/app-release.apk
+          script: ./packages/app/scripts/emulator-smoke-test.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk ${{ runner.temp }}/app-release.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: emulador
-          path: emulador/
+          name: emulator
+          path: emulator/
           if-no-files-found: ignore
           retention-days: 7
 

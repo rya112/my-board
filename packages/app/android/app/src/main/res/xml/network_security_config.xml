@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Só HTTPS, e só com as autoridades certificadoras do sistema (não as instaladas pela pessoa
-  ou por um perfil de empresa). Hoje a única conexão é a da captura com IA (#41).
+  HTTPS only, and only with the system's certificate authorities (not those installed by the
+  person or by a company profile). The only connection is reading the Google tasks.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">

@@ -1,10 +1,10 @@
-# Dependências e build
+# Dependencies and build
 node_modules/
 dist/
 dist-e2e/
 coverage/
 
-# Segredos (nunca no git)
+# Secrets (never in git)
 .env
 .env.*
 !.env.example
@@ -12,26 +12,24 @@ coverage/
 *.key
 secrets/
 
-# Chaves de assinatura do app (ficam no cofre de senhas e nos segredos do CI)
+# App signing keys (kept in the password manager and in the CI secrets)
 *.jks
 *.keystore
 
-# Dados locais e backups
+# Local data and backups
 *.log
 *.myboard
 
-# Extratos bancários: só os fictícios dos testes do finance entram no git
+# Bank statements: never in the repository
 *.ofx
 *.csv
 *.OFX
 *.CSV
-!packages/finance/test/fixtures/*.ofx
-!packages/finance/test/fixtures/*.csv
 
 # Claude Code
 .claude/settings.local.json
 
-# Sistema e editor
+# System and editor
 .DS_Store
 Thumbs.db
 .vscode/
